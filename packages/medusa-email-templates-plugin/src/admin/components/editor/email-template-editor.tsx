@@ -13,11 +13,11 @@ import '@react-email/editor/themes/default.css';
 import { EditorContent, EditorContext, useEditor } from '@tiptap/react';
 import { forwardRef, useImperativeHandle, useMemo, type FC } from 'react';
 
-import {
-  CARD_MARGIN,
-  EMAIL_DESIGN,
-} from '../../../lib/events/built-in/default-templates/design';
-import type { EmailTemplateDetail } from '../../lib/types';
+import { EMAIL_DESIGN } from '../../../lib/events/built-in/default-templates/design';
+import type {
+  EmailDesignThemeOptions,
+  EmailTemplateDetail,
+} from '../../lib/types';
 import { isLiquidUrl, validateUrl } from '../../lib/liquid-url';
 import { deriveEditorContent } from './derive-document';
 import { LinkTextInspector } from './link-inspector';
@@ -42,6 +42,7 @@ export type EmailTemplateEditorHandle = {
 type EmailTemplateEditorProps = {
   template: EmailTemplateDetail;
   onDirty: () => void;
+  themeOptions?: EmailDesignThemeOptions;
 };
 
 /**
@@ -50,27 +51,38 @@ type EmailTemplateEditorProps = {
  */
 const InspectorBreadcrumb = Inspector.Breadcrumb as unknown as FC;
 
-export const EMAIL_THEME = extendTheme('basic', {
-  body: { backgroundColor: EMAIL_DESIGN.pageBackground },
-  container: {
-    backgroundColor: EMAIL_DESIGN.cardBackground,
-    color: EMAIL_DESIGN.textColor,
-    width: EMAIL_DESIGN.cardWidth,
-    borderRadius: EMAIL_DESIGN.cardRadius,
-    margin: CARD_MARGIN,
-    /*
-     * Both forms are needed. The export reads the longhands (the theme's
-     * defaults are longhand zeros). The Inspector reads only `padding`;
-     * without it the panel shows the global default of 8 and editing it would
-     * write a shorthand over the longhands.
-     */
-    padding: EMAIL_DESIGN.cardPadding,
-    paddingTop: EMAIL_DESIGN.cardPadding,
-    paddingRight: EMAIL_DESIGN.cardPadding,
-    paddingBottom: EMAIL_DESIGN.cardPadding,
-    paddingLeft: EMAIL_DESIGN.cardPadding,
-  },
-});
+export const createEmailTheme = (
+  design: EmailDesignThemeOptions = EMAIL_DESIGN,
+) =>
+  extendTheme('basic', {
+    body: {
+      backgroundColor: design.pageBackground,
+      color: design.textColor,
+      fontFamily: design.fontFamily,
+      fontSize: design.bodyFontSize,
+      lineHeight: design.lineHeight,
+    },
+    container: {
+      backgroundColor: design.cardBackground,
+      color: design.textColor,
+      width: design.cardWidth,
+      borderRadius: design.cardRadius,
+      margin: `${design.pageGutter}px auto`,
+      /*
+       * Both forms are needed. The export reads the longhands (the theme's
+       * defaults are longhand zeros). The Inspector reads only `padding`;
+       * without it the panel shows the global default of 8 and editing it would
+       * write a shorthand over the longhands.
+       */
+      padding: design.cardPadding,
+      paddingTop: design.cardPadding,
+      paddingRight: design.cardPadding,
+      paddingBottom: design.cardPadding,
+      paddingLeft: design.cardPadding,
+    },
+  });
+
+export const EMAIL_THEME = createEmailTheme();
 
 /*
  * The Inspector panel, plus patches for gaps in the library's stylesheet.
@@ -130,7 +142,7 @@ const CANVAS_CLASS = [
 const EmailTemplateEditor = forwardRef<
   EmailTemplateEditorHandle,
   EmailTemplateEditorProps
->(({ template, onDirty }, ref) => {
+>(({ template, onDirty, themeOptions }, ref) => {
   const extensions = useMemo(
     () => [
       /*
@@ -144,11 +156,13 @@ const EmailTemplateEditor = forwardRef<
             isLiquidUrl(url) || ctx.defaultValidate(url),
         },
       }),
-      EmailTheming.configure({ theme: EMAIL_THEME }),
+      EmailTheming.configure({
+        theme: themeOptions ? createEmailTheme(themeOptions) : EMAIL_THEME,
+      }),
       VariableNode.configure({ variables: template.variables }),
       RepeatNode.configure({ variables: template.variables }),
     ],
-    [template.variables],
+    [template.variables, themeOptions],
   );
 
   /*

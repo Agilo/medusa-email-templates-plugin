@@ -4,6 +4,10 @@ import { invalidDataError } from '../../lib/errors';
 import { getEmailEventDefinitionByTemplateKey } from '../../lib/events';
 import { renderEmailTemplate } from '../../lib/rendering/render-template';
 import {
+  applySharedEmailSections,
+  resolveSharedEmailSectionHtml,
+} from '../../lib/shared-email-sections';
+import {
   buildSampleData,
   findEmailTemplate,
   resolveEmailTemplateSource,
@@ -36,8 +40,24 @@ export const renderEmailTemplateStep = createStep(
     );
     const row = await findEmailTemplate(service, input.template_key);
     const source = resolveEmailTemplateSource(definition, row, input.draft);
+    const [design] = await service.listEmailDesignConfigurations({
+      configuration_key: 'default',
+    });
+    const htmlTemplate = applySharedEmailSections(source.html_template ?? '', {
+      header: resolveSharedEmailSectionHtml(
+        design?.header_content as Record<string, unknown> | null,
+      ),
+      footer: resolveSharedEmailSectionHtml(
+        design?.footer_content as Record<string, unknown> | null,
+      ),
+    });
     const data = buildSampleData(definition, input.data);
 
-    return new StepResponse(await renderEmailTemplate(source, data));
+    return new StepResponse(
+      await renderEmailTemplate(
+        { ...source, html_template: htmlTemplate },
+        data,
+      ),
+    );
   },
 );

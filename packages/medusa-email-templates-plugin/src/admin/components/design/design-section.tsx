@@ -11,6 +11,7 @@ import {
   toast,
 } from '@medusajs/ui';
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { EMAIL_SAFE_FONT_OPTIONS } from '../../../lib/events/built-in/default-templates/design';
 import {
@@ -216,6 +217,7 @@ const SectionTitle = ({
 );
 
 const DesignSection = () => {
+  const navigate = useNavigate();
   const design = useEmailDesignConfiguration();
   const save = useSaveEmailDesignConfiguration();
   const [draft, setDraft] = useState<EmailDesignConfiguration | null>(null);
@@ -267,7 +269,10 @@ const DesignSection = () => {
   }
 
   const configuration = design.data.configuration;
-  const isDirty = JSON.stringify(draft) !== JSON.stringify(configuration);
+  const isDirty =
+    draft.active_preset !== configuration.active_preset ||
+    JSON.stringify(draft.theme_options) !==
+      JSON.stringify(configuration.theme_options);
   const setThemeValue = <K extends keyof EmailDesignThemeOptions>(
     key: K,
     value: EmailDesignThemeOptions[K],
@@ -365,6 +370,33 @@ const DesignSection = () => {
             onClick={saveChanges}
           >
             Save
+          </Button>
+        </div>
+      </Container>
+
+      <Container className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-y-1">
+          <Text size="small" weight="plus">
+            Shared email content
+          </Text>
+          <Text size="small" className="text-ui-fg-subtle">
+            Edit a reusable header and footer with the active design theme.
+          </Text>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={() => navigate('/settings/email/design/header')}
+          >
+            Edit header
+          </Button>
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={() => navigate('/settings/email/design/footer')}
+          >
+            Edit footer
           </Button>
         </div>
       </Container>

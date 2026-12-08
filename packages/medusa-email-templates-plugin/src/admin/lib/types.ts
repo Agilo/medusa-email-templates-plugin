@@ -180,6 +180,8 @@ export interface EmailDesignConfigurationResponse {
 }
 
 export interface SaveEmailDesignConfigurationPayload {
-  active_preset: string;
-  theme_options: EmailDesignThemeOptions;
+  active_preset?: string;
+  theme_options?: Partial<EmailDesignThemeOptions>;
+  header_content?: Record<string, unknown> | null;
+  footer_content?: Record<string, unknown> | null;
 }
