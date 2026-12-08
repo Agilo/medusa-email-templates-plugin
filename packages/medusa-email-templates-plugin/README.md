@@ -163,6 +163,48 @@ Event definitions can include snippets for the editor's slash menu. Typed variab
 
 Use `registerEmailTransport` with an implementation of `EmailTransport` to add another delivery provider while keeping existing templates and event definitions.
 
+### Email design presets
+
+Add application presets in the plugin options in `medusa-config.ts`. Built-in presets are always included; custom IDs must be unique. A preset's theme options are the starting values used when it is selected. The optional header and footer documents use the same Tiptap JSON format stored by the email editor.
+
+```typescript
+import { defineConfig } from '@medusajs/framework/utils';
+import type { EmailDesignPreset } from '@agilo/medusa-email-templates-plugin/registry';
+
+const seasonalPreset: EmailDesignPreset = {
+  id: 'seasonal',
+  name: 'Seasonal',
+  description: 'Warm colors and generous spacing.',
+  theme_options: {
+    pageBackground: '#f5f1e9',
+    cardBackground: '#fffdf8',
+    textColor: '#29251f',
+    mutedColor: '#746c60',
+    cardWidth: 600,
+    cardRadius: 12,
+    cardPadding: 32,
+    pageGutter: 16,
+    fontFamily: "Georgia,'Times New Roman',serif",
+  },
+  preview: {
+    heading: 'A note about your order',
+    body: 'A seasonal starting point for store emails.',
+    button: 'View order',
+  },
+};
+
+export default defineConfig({
+  plugins: [
+    {
+      resolve: '@agilo/medusa-email-templates-plugin',
+      options: { email_design_presets: [seasonalPreset] },
+    },
+  ],
+});
+```
+
+The Admin design endpoint returns the built-in and custom presets together with the saved configuration. Selecting a different preset applies its theme defaults and starter sections while leaving individual email templates untouched.
+
 ## Compatibility
 
 - Medusa `^2.22.7`.

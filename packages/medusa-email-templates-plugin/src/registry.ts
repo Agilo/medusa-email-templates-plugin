@@ -45,6 +45,7 @@ export { columns } from './lib/events/built-in/default-templates/design';
 // block.
 export { repeat } from './lib/events/built-in/default-templates/repeat';
 export { registerEmailTransport } from './lib/transports/registry';
+export type { EmailDesignPreset } from './lib/email-design-presets';
 export type {
   CloudEmailConfig,
   CredentialSource,

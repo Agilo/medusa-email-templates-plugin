@@ -1,5 +1,7 @@
 import { MedusaService } from '@medusajs/framework/utils';
 
+import { resolveEmailDesignPresets } from '../../lib/email-design-presets';
+import type { EmailDesignPreset } from '../../lib/email-design-presets';
 import EmailDesignConfiguration from './models/email-design-configuration';
 import EmailProviderConfiguration from './models/email-provider-configuration';
 import EmailProviderCredential from './models/email-provider-credential';
@@ -18,6 +20,8 @@ export type EmailTemplatesModuleOptions = {
   storefront_reset_password_path?: string;
   /** Storefront path that shows an order, with the order id appended. */
   storefront_order_path?: string;
+  /** Additional named design presets available in Admin. */
+  email_design_presets?: EmailDesignPreset[];
 };
 
 export default class EmailTemplatesModuleService extends MedusaService({
@@ -34,6 +38,7 @@ export default class EmailTemplatesModuleService extends MedusaService({
   ) {
     super(...arguments);
     this.options_ = options ?? {};
+    resolveEmailDesignPresets(this.options_.email_design_presets);
   }
 
   getOptions(): EmailTemplatesModuleOptions {

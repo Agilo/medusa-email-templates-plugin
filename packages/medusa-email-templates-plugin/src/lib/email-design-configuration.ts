@@ -3,6 +3,7 @@ import { z } from '@medusajs/framework/zod';
 import { EMAIL_DESIGN } from './events/built-in/default-templates/design';
 
 export const DEFAULT_EMAIL_DESIGN_CONFIGURATION = {
+  // Keep the original id for stored configurations; it now points to Minimal.
   active_preset: 'default',
   theme_options: { ...EMAIL_DESIGN },
   header_content: null,
@@ -21,7 +22,9 @@ export const EmailDesignThemeOptionsSchema = z.strictObject({
   fontFamily: z.string().min(1).max(256),
 });
 
-const editorDocumentSchema = z.record(z.string(), z.unknown()).nullable();
+export const EmailEditorDocumentSchema = z
+  .record(z.string(), z.unknown())
+  .nullable();
 
 export const PostEmailDesignConfigurationSchema = z.strictObject({
   active_preset: z
@@ -30,8 +33,8 @@ export const PostEmailDesignConfigurationSchema = z.strictObject({
     .max(64)
     .optional(),
   theme_options: EmailDesignThemeOptionsSchema.partial().optional(),
-  header_content: editorDocumentSchema.optional(),
-  footer_content: editorDocumentSchema.optional(),
+  header_content: EmailEditorDocumentSchema.optional(),
+  footer_content: EmailEditorDocumentSchema.optional(),
 });
 
 export type EmailDesignConfiguration = {

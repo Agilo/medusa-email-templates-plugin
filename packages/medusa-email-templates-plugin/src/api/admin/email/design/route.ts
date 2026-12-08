@@ -7,6 +7,7 @@ import {
   DEFAULT_EMAIL_DESIGN_CONFIGURATION,
   resolveEmailDesignConfiguration,
 } from '../../../../lib/email-design-configuration';
+import { resolveEmailDesignPresets } from '../../../../lib/email-design-presets';
 import { EMAIL_TEMPLATES_MODULE } from '../../../../modules/email-templates';
 import type EmailTemplatesModuleService from '../../../../modules/email-templates/service';
 import { resetEmailDesignConfigurationWorkflow } from '../../../../workflows/reset-email-design-configuration';
@@ -33,7 +34,12 @@ const respondWithConfiguration = async (
       })
     : DEFAULT_EMAIL_DESIGN_CONFIGURATION;
 
-  res.json({ configuration });
+  res.json({
+    configuration,
+    presets: resolveEmailDesignPresets(
+      service.getOptions().email_design_presets,
+    ),
+  });
 };
 
 export const GET = respondWithConfiguration;
