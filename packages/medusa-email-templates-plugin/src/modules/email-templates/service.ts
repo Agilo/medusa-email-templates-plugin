@@ -1,5 +1,6 @@
 import { MedusaService } from '@medusajs/framework/utils';
 
+import EmailDesignConfiguration from './models/email-design-configuration';
 import EmailProviderConfiguration from './models/email-provider-configuration';
 import EmailProviderCredential from './models/email-provider-credential';
 import EmailTemplate from './models/email-template';
@@ -22,6 +23,7 @@ export type EmailTemplatesModuleOptions = {
 export default class EmailTemplatesModuleService extends MedusaService({
   EmailProviderConfiguration,
   EmailProviderCredential,
+  EmailDesignConfiguration,
   EmailTemplate,
 }) {
   protected options_: EmailTemplatesModuleOptions;

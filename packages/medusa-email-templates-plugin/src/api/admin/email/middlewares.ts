@@ -3,6 +3,7 @@ import {
   type MiddlewareRoute,
 } from '@medusajs/framework/http';
 
+import { PostEmailDesignConfigurationSchema } from './design/validators';
 import {
   PostEmailProviderSchema,
   PostEmailProviderTestSchema,
@@ -14,6 +15,11 @@ import {
 } from './templates/validators';
 
 export const adminEmailMiddlewares: MiddlewareRoute[] = [
+  {
+    matcher: '/admin/email/design',
+    methods: ['POST'],
+    middlewares: [validateAndTransformBody(PostEmailDesignConfigurationSchema)],
+  },
   {
     matcher: '/admin/email/provider',
     methods: ['POST'],
