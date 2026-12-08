@@ -123,3 +123,63 @@ export interface EmailTemplatePreview {
   html: string;
   text: string;
 }
+
+export interface EmailDesignThemeOptions {
+  pageBackground: string;
+  cardBackground: string;
+  textColor: string;
+  mutedColor: string;
+  accentColor: string;
+  borderColor: string;
+  buttonBackground: string;
+  buttonTextColor: string;
+  dividerColor: string;
+  cardWidth: number;
+  cardRadius: number;
+  cardPadding: number;
+  pageGutter: number;
+  sectionSpacing: number;
+  paragraphSpacing: number;
+  headingFontSize: number;
+  bodyFontSize: number;
+  headingFontWeight: 400 | 500 | 600 | 700;
+  bodyFontWeight: 400 | 500 | 600 | 700;
+  lineHeight: number;
+  buttonStyle: 'solid' | 'outline' | 'text';
+  buttonRadius: number;
+  linkStyle: 'underline' | 'clean';
+  dividerStyle: 'solid' | 'dashed' | 'dotted' | 'none';
+  dividerThickness: number;
+  fontFamily: string;
+}
+
+export interface EmailDesignPreset {
+  id: string;
+  name: string;
+  description: string;
+  theme_options: EmailDesignThemeOptions;
+  preview: {
+    heading: string;
+    body: string;
+    button: string;
+  };
+  header_content?: Record<string, unknown> | null;
+  footer_content?: Record<string, unknown> | null;
+}
+
+export interface EmailDesignConfiguration {
+  active_preset: string;
+  theme_options: EmailDesignThemeOptions;
+  header_content: Record<string, unknown> | null;
+  footer_content: Record<string, unknown> | null;
+}
+
+export interface EmailDesignConfigurationResponse {
+  configuration: EmailDesignConfiguration;
+  presets: EmailDesignPreset[];
+}
+
+export interface SaveEmailDesignConfigurationPayload {
+  active_preset: string;
+  theme_options: EmailDesignThemeOptions;
+}

@@ -12,13 +12,43 @@ export const EMAIL_DESIGN = {
   cardBackground: '#ffffff',
   textColor: '#111827',
   mutedColor: '#6b7280',
+  accentColor: '#111827',
+  borderColor: '#e5e7eb',
+  buttonBackground: '#111827',
+  buttonTextColor: '#ffffff',
+  dividerColor: '#e5e7eb',
   cardWidth: 600,
   cardRadius: 8,
   cardPadding: 24,
   pageGutter: 8,
+  sectionSpacing: 24,
+  paragraphSpacing: 12,
+  headingFontSize: 24,
+  bodyFontSize: 16,
+  headingFontWeight: 700,
+  bodyFontWeight: 400,
+  lineHeight: 1.5,
+  buttonStyle: 'solid',
+  buttonRadius: 6,
+  linkStyle: 'underline',
+  dividerStyle: 'solid',
+  dividerThickness: 1,
   fontFamily:
     "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif",
 } as const;
+
+export const EMAIL_SAFE_FONT_OPTIONS = [
+  {
+    label: 'System sans-serif',
+    value:
+      "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif",
+  },
+  { label: 'Arial', value: 'Arial,Helvetica,sans-serif' },
+  { label: 'Helvetica', value: 'Helvetica,Arial,sans-serif' },
+  { label: 'Georgia', value: "Georgia,'Times New Roman',serif" },
+  { label: 'Times New Roman', value: "'Times New Roman',Times,serif" },
+  { label: 'Verdana', value: 'Verdana,Geneva,sans-serif' },
+] as const;
 
 /**
  * The gutter as a card margin, plus horizontal centring. Mail clients keep it
@@ -37,6 +67,7 @@ export const CARD_MARGIN = `${EMAIL_DESIGN.pageGutter}px auto`;
  * open the whole email as one Table node.
  */
 export const PAGE_ATTRIBUTE = 'data-page';
+export const CARD_ATTRIBUTE = 'data-card';
 
 /**
  * Marks a table that the editor should open as a Columns layout.
@@ -85,11 +116,11 @@ export const layout = (
       <tbody>
         <tr>
           <td style="background-color:${EMAIL_DESIGN.pageBackground}">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:${EMAIL_DESIGN.cardWidth}px;margin:${CARD_MARGIN};background-color:${EMAIL_DESIGN.cardBackground};border-radius:${EMAIL_DESIGN.cardRadius}px">
+            <table ${CARD_ATTRIBUTE}="" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:${EMAIL_DESIGN.cardWidth}px;margin:${CARD_MARGIN};background-color:${EMAIL_DESIGN.cardBackground};border-radius:${EMAIL_DESIGN.cardRadius}px">
               <tbody>
                 <tr>
                   <td style="padding:${EMAIL_DESIGN.cardPadding}px">
-                    <h1 style="margin:0 0 16px;${NO_THEME_SPACING};font-size:24px">${heading}</h1>
+                    <h1 style="margin:0 0 16px;${NO_THEME_SPACING};font-size:${EMAIL_DESIGN.headingFontSize}px;font-weight:${EMAIL_DESIGN.headingFontWeight};line-height:${EMAIL_DESIGN.lineHeight}">${heading}</h1>
                     ${body}
                     <p style="margin:24px 0 0;${NO_THEME_SPACING};color:${EMAIL_DESIGN.mutedColor};font-size:12px">{{ store.name }}</p>
                   </td>

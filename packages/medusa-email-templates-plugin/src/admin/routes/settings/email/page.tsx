@@ -3,6 +3,7 @@ import { Envelope } from '@medusajs/icons';
 import { Container, Heading, Text } from '@medusajs/ui';
 
 import ProvidersSection from '../../../components/providers/providers-section';
+import DesignSection from '../../../components/design/design-section';
 import TemplatesSection from '../../../components/templates/templates-section';
 
 const EmailSettingsPage = () => {
@@ -18,6 +19,7 @@ const EmailSettingsPage = () => {
         </div>
       </Container>
 
+      <DesignSection />
       <ProvidersSection />
       <TemplatesSection />
     </div>

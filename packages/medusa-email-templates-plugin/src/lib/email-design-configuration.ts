@@ -1,6 +1,9 @@
 import { z } from '@medusajs/framework/zod';
 
-import { EMAIL_DESIGN } from './events/built-in/default-templates/design';
+import {
+  EMAIL_DESIGN,
+  EMAIL_SAFE_FONT_OPTIONS,
+} from './events/built-in/default-templates/design';
 
 export const DEFAULT_EMAIL_DESIGN_CONFIGURATION = {
   // Keep the original id for stored configurations; it now points to Minimal.
@@ -15,11 +18,40 @@ export const EmailDesignThemeOptionsSchema = z.strictObject({
   cardBackground: z.string().regex(/^#[\da-f]{6}$/i),
   textColor: z.string().regex(/^#[\da-f]{6}$/i),
   mutedColor: z.string().regex(/^#[\da-f]{6}$/i),
+  accentColor: z.string().regex(/^#[\da-f]{6}$/i),
+  borderColor: z.string().regex(/^#[\da-f]{6}$/i),
+  buttonBackground: z.string().regex(/^#[\da-f]{6}$/i),
+  buttonTextColor: z.string().regex(/^#[\da-f]{6}$/i),
+  dividerColor: z.string().regex(/^#[\da-f]{6}$/i),
   cardWidth: z.number().int().min(320).max(800),
   cardRadius: z.number().int().min(0).max(48),
   cardPadding: z.number().int().min(0).max(96),
   pageGutter: z.number().int().min(0).max(64),
-  fontFamily: z.string().min(1).max(256),
+  sectionSpacing: z.number().int().min(0).max(64),
+  paragraphSpacing: z.number().int().min(0).max(40),
+  headingFontSize: z.number().int().min(16).max(40),
+  bodyFontSize: z.number().int().min(12).max(24),
+  headingFontWeight: z.union([
+    z.literal(400),
+    z.literal(500),
+    z.literal(600),
+    z.literal(700),
+  ]),
+  bodyFontWeight: z.union([
+    z.literal(400),
+    z.literal(500),
+    z.literal(600),
+    z.literal(700),
+  ]),
+  lineHeight: z.number().min(1.1).max(2.2),
+  buttonStyle: z.enum(['solid', 'outline', 'text']),
+  buttonRadius: z.number().int().min(0).max(24),
+  linkStyle: z.enum(['underline', 'clean']),
+  dividerStyle: z.enum(['solid', 'dashed', 'dotted', 'none']),
+  dividerThickness: z.number().int().min(1).max(4),
+  fontFamily: z.enum(
+    EMAIL_SAFE_FONT_OPTIONS.map(({ value }) => value) as [string, ...string[]],
+  ),
 });
 
 export const EmailEditorDocumentSchema = z
