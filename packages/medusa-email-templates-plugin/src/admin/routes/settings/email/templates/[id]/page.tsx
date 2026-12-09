@@ -300,7 +300,12 @@ const EmailTemplatePage = () => {
 
     return {
       ...(subject ? { subject_template: subject } : {}),
-      ...(body ? { html_template: body.html_template } : {}),
+      ...(body
+        ? {
+            editor_content: body.editor_content,
+            html_template: body.html_template,
+          }
+        : {}),
       section_options: currentSections,
     };
   }, []);

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { composeEmailTemplate } from '../compose-email-template';
 import { resolveEmailDesignConfiguration } from '../email-design-configuration';
 import { getEmailEventDefinitionByTemplateKey } from '../events';
-import { renderEmailTemplate } from '../rendering/render-template';
+import { renderComposedEmailTemplate } from '../rendering/render-composed-email-template';
 import { resolveEmailContent } from '../resolve-email-content';
 import {
   resolveEmailTemplateSource,
@@ -92,11 +91,9 @@ describe('resolveEmailContent', () => {
     if (!definition) {
       throw new Error('Built-in order event was not registered.');
     }
-    const preview = await renderEmailTemplate(
-      composeEmailTemplate(
-        resolveEmailTemplateSource(definition, templateRow),
-        resolveEmailDesignConfiguration(configuration),
-      ),
+    const preview = await renderComposedEmailTemplate(
+      resolveEmailTemplateSource(definition, templateRow),
+      resolveEmailDesignConfiguration(configuration),
       data,
     );
 
@@ -107,5 +104,146 @@ describe('resolveEmailContent', () => {
     expect(sent.html).toContain('T-shirt');
     expect(sent.html).toContain('Cap');
     expect(sent.html).toContain('background-color:#eef2ff');
+  });
+
+  it('uses the same composed editor document for preview and production delivery', async () => {
+    const section = (text: string) => ({
+      editor_content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text }],
+          },
+        ],
+      },
+      html: `<p>${text}</p>`,
+    });
+    const editorRow: EmailTemplateRecord = {
+      ...templateRow,
+      editor_content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'container',
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  { type: 'text', text: 'Order ' },
+                  {
+                    type: 'variable',
+                    attrs: { key: 'order.display_id', format: 'text' },
+                  },
+                ],
+              },
+              {
+                type: 'repeat',
+                attrs: { source: 'order.items' },
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [
+                      {
+                        type: 'variable',
+                        attrs: { key: 'item.title', format: 'text' },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      section_options: {
+        header_mode: 'shared',
+        footer_mode: 'custom',
+        header_content: null,
+        footer_content: section('Custom footer'),
+      },
+    };
+    const design = {
+      ...configuration,
+      header_content: section('Shared header'),
+      theme_options: { pageBackground: '#eef2ff', paragraphSpacing: 28 },
+    };
+    const service = {
+      listEmailTemplates: async () => [editorRow],
+      listEmailDesignConfigurations: async () => [design],
+    } as never;
+    const sent = await resolveEmailContent(
+      { content: {}, template: 'order-placed', data } as never,
+      service,
+    );
+
+    const definition = getEmailEventDefinitionByTemplateKey('order-placed');
+    if (!definition) {
+      throw new Error('Built-in order event was not registered.');
+    }
+    const preview = await renderComposedEmailTemplate(
+      resolveEmailTemplateSource(definition, editorRow),
+      resolveEmailDesignConfiguration(design),
+      data,
+    );
+
+    expect(sent).toEqual(preview);
+    const sentHtml = sent.html ?? '';
+    expect(sentHtml).toContain('<html');
+    expect(sentHtml.match(/<html\b/g)).toHaveLength(1);
+    expect(sentHtml.indexOf('Shared header')).toBeLessThan(
+      sentHtml.indexOf('1042'),
+    );
+    expect(sentHtml.indexOf('1042')).toBeLessThan(
+      sentHtml.indexOf('Custom footer'),
+    );
+    expect(sentHtml).toContain('T-shirt');
+    expect(sentHtml).toContain('Cap');
+    expect(sentHtml).toContain('margin-bottom:28px');
+  });
+
+  it('renders legacy hidden/custom section drafts the same before and after save', async () => {
+    const sectionOptions = {
+      header_mode: 'hidden' as const,
+      footer_mode: 'custom' as const,
+      header_content: null,
+      footer_content: {
+        editor_content: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'Draft footer' }],
+            },
+          ],
+        },
+        html: '<p>Draft footer</p>',
+      },
+    };
+    const legacyRow: EmailTemplateRecord = {
+      ...templateRow,
+      html_template:
+        '<!doctype html><html><body style="background-color:#f6f6f6"><table data-card="" style="background-color:#ffffff"><tbody><tr><td><p style="color:#111827">Legacy body</p></td></tr></tbody></table></body></html>',
+      editor_content: null,
+      section_options: null,
+    };
+    const definition = getEmailEventDefinitionByTemplateKey('order-placed');
+    if (!definition) {
+      throw new Error('Built-in order event was not registered.');
+    }
+    const design = resolveEmailDesignConfiguration(configuration);
+    const draft = resolveEmailTemplateSource(definition, legacyRow, {
+      section_options: sectionOptions,
+    });
+    const saved = resolveEmailTemplateSource(definition, {
+      ...legacyRow,
+      section_options: sectionOptions,
+    });
+
+    expect(draft.apply_global_design).toBe(true);
+    expect(saved.apply_global_design).toBe(true);
+    expect(await renderComposedEmailTemplate(draft, design, data)).toEqual(
+      await renderComposedEmailTemplate(saved, design, data),
+    );
   });
 });

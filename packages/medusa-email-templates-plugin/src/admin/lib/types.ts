@@ -130,6 +130,7 @@ export interface EmailTemplateSectionOptions {
 
 export interface EmailTemplateDraft {
   subject_template?: string;
+  editor_content?: Record<string, unknown> | null;
   html_template?: string | null;
   text_template?: string | null;
   section_options?: EmailTemplateSectionOptions;
