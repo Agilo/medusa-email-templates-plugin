@@ -1,3 +1,4 @@
+import { EmailNode } from '@react-email/editor/core';
 import type { JSONContent, RawCommands } from '@tiptap/core';
 import {
   NodeViewContent,
@@ -7,7 +8,7 @@ import {
 } from '@tiptap/react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 
-import { RepeatEmailNode } from '../../../lib/rendering/email-editor-nodes';
+import { createRepeatEmailNode } from '../../../lib/rendering/email-editor-nodes';
 import type { EmailTemplateVariable } from '../../lib/types';
 import { listVariables } from '../../lib/variables';
 
@@ -92,7 +93,9 @@ const RepeatFrame = ({
   );
 };
 
-export const RepeatNode = RepeatEmailNode.extend<RepeatNodeOptions>({
+export const RepeatNode = createRepeatEmailNode(
+  EmailNode,
+).extend<RepeatNodeOptions>({
   addOptions() {
     return { variables: [] };
   },

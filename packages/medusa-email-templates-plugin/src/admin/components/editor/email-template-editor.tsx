@@ -1,6 +1,6 @@
 import { composeReactEmail } from '@react-email/editor/core';
 import { StarterKit } from '@react-email/editor/extensions';
-import { EmailTheming } from '@react-email/editor/plugins';
+import { EmailTheming, extendTheme } from '@react-email/editor/plugins';
 import {
   BubbleMenu,
   defaultSlashCommands,
@@ -13,7 +13,8 @@ import '@react-email/editor/themes/default.css';
 import { EditorContent, EditorContext, useEditor } from '@tiptap/react';
 import { forwardRef, useImperativeHandle, useMemo, type FC } from 'react';
 
-import { createEmailTheme } from '../../../lib/rendering/email-theme';
+import { createEmailThemeStyles } from '../../../lib/rendering/email-theme';
+import { EMAIL_DESIGN } from '../../../lib/events/built-in/default-templates/design';
 import type {
   EmailDesignThemeOptions,
   EmailTemplateDetail,
@@ -52,7 +53,9 @@ type EmailTemplateEditorProps = {
  */
 const InspectorBreadcrumb = Inspector.Breadcrumb as unknown as FC;
 
-export { createEmailTheme };
+export const createEmailTheme = (
+  design: EmailDesignThemeOptions = EMAIL_DESIGN,
+) => extendTheme('basic', createEmailThemeStyles(design));
 
 export const EMAIL_THEME = createEmailTheme();
 

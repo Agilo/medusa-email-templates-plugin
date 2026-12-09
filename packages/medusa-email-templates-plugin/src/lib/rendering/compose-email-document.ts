@@ -1,11 +1,3 @@
-import { composeReactEmail } from '@react-email/editor/core';
-import { StarterKit } from '@react-email/editor/extensions';
-import {
-  EDITOR_THEMES,
-  EmailTheming,
-  setGlobalStyles,
-  themeStylesToPanelOverrides,
-} from '@react-email/editor/plugins';
 import { Editor, type JSONContent } from '@tiptap/core';
 
 import type { EmailDesignConfiguration } from '../email-design-configuration';
@@ -14,8 +6,28 @@ import type {
   EmailTemplateSectionOptions,
 } from '../templates';
 import type { EmailTemplateSource } from './render-template';
-import { createEmailTheme } from './email-theme';
-import { RepeatEmailNode, VariableEmailNode } from './email-editor-nodes';
+import { createEmailThemeStyles } from './email-theme';
+import {
+  createRepeatEmailNode,
+  createVariableEmailNode,
+} from './email-editor-nodes';
+
+type ReactEmailCore = typeof import('@react-email/editor/core');
+type ReactEmailExtensions = typeof import('@react-email/editor/extensions');
+type ReactEmailPlugins = typeof import('@react-email/editor/plugins');
+
+/*
+ * Medusa loads backend TypeScript as CommonJS. A normal import (and SWC's
+ * dynamic-import transform) selects @react-email/editor's broken CJS entry,
+ * where EmailNode is undefined during a circular import. Keep this as native
+ * import() so Node selects the package's ESM entry instead.
+ */
+// eslint-disable-next-line no-new-func
+const importEsm = new Function('specifier', 'return import(specifier)') as <
+  Module,
+>(
+  specifier: string,
+) => Promise<Module>;
 
 type SectionContent =
   EmailTemplateSectionContent | Record<string, unknown> | null | undefined;
@@ -94,13 +106,21 @@ export const composeEmailDocument = async (
     return null;
   }
 
-  const theme = createEmailTheme(design.theme_options);
+  const [core, extensions, plugins] = await Promise.all([
+    importEsm<ReactEmailCore>('@react-email/editor/core'),
+    importEsm<ReactEmailExtensions>('@react-email/editor/extensions'),
+    importEsm<ReactEmailPlugins>('@react-email/editor/plugins'),
+  ]);
+  const theme = plugins.extendTheme(
+    'basic',
+    createEmailThemeStyles(design.theme_options),
+  );
   const editor = new Editor({
     extensions: [
-      StarterKit.configure(),
-      EmailTheming.configure({ theme }),
-      VariableEmailNode,
-      RepeatEmailNode,
+      extensions.StarterKit.configure(),
+      plugins.EmailTheming.configure({ theme }),
+      createVariableEmailNode(core.EmailNode),
+      createRepeatEmailNode(core.EmailNode),
     ],
     content: {
       type: 'doc',
@@ -109,12 +129,15 @@ export const composeEmailDocument = async (
   });
 
   try {
-    setGlobalStyles(
+    plugins.setGlobalStyles(
       editor,
-      themeStylesToPanelOverrides(theme.styles, EDITOR_THEMES.basic),
+      plugins.themeStylesToPanelOverrides(
+        theme.styles,
+        plugins.EDITOR_THEMES.basic,
+      ),
     );
 
-    return (await composeReactEmail({ editor })).unformattedHtml;
+    return (await core.composeReactEmail({ editor })).unformattedHtml;
   } finally {
     editor.destroy();
   }

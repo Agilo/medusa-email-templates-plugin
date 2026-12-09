@@ -1,4 +1,5 @@
 import { Tooltip, TooltipProvider } from '@medusajs/ui';
+import { EmailNode } from '@react-email/editor/core';
 import type { RawCommands } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import {
@@ -13,9 +14,9 @@ import { FORMAT_LABELS, variablesAt } from '../../lib/variables';
 import { formatDate, formatMoney } from '../../../lib/rendering/format-value';
 import {
   UNSET_VARIABLE_LABEL,
-  VariableEmailNode,
   styleFromCss,
 } from '../../../lib/rendering/email-editor-nodes';
+import { createVariableEmailNode } from '../../../lib/rendering/email-editor-nodes';
 import {
   isVariableFormat,
   type VariableFormat,
@@ -215,7 +216,9 @@ const VariablePill = ({
   );
 };
 
-export const VariableNode = VariableEmailNode.extend<VariableNodeOptions>({
+export const VariableNode = createVariableEmailNode(
+  EmailNode,
+).extend<VariableNodeOptions>({
   addOptions() {
     return { variables: [] };
   },
