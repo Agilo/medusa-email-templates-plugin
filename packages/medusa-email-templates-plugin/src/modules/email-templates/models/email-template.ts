@@ -8,6 +8,7 @@ const EmailTemplate = model
     enabled: model.boolean().default(false),
     subject_template: model.text(),
     editor_content: model.json().nullable(),
+    section_options: model.json().nullable(),
     html_template: model.text().nullable(),
     text_template: model.text().nullable(),
   })

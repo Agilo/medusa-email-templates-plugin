@@ -12,6 +12,7 @@ export type UpsertEmailTemplateInput = {
   enabled?: boolean;
   subject_template?: string;
   editor_content?: Record<string, unknown> | null;
+  section_options?: import('../../lib/templates').EmailTemplateSectionOptions;
   html_template?: string | null;
   text_template?: string | null;
 };
@@ -21,6 +22,8 @@ type TemplateSnapshot = {
   enabled: boolean;
   subject_template: string;
   editor_content: Record<string, unknown> | null;
+  section_options:
+    import('../../lib/templates').EmailTemplateSectionOptions | null;
   html_template: string | null;
   text_template: string | null;
 };
@@ -100,6 +103,8 @@ export const upsertEmailTemplateStep = createStep(
       enabled: input.enabled ?? existing?.enabled ?? false,
       subject_template: subject,
       editor_content: editorContent,
+      section_options:
+        input.section_options ?? existing?.section_options ?? null,
       html_template: keep(
         input.html_template,
         existing?.html_template ?? null,
@@ -125,6 +130,7 @@ export const upsertEmailTemplateStep = createStep(
           enabled: existing.enabled,
           subject_template: existing.subject_template,
           editor_content: existing.editor_content,
+          section_options: existing.section_options ?? null,
           html_template: existing.html_template,
           text_template: existing.text_template,
         },

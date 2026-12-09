@@ -8,12 +8,21 @@ import {
   IconButton,
   Label,
   Skeleton,
+  Select,
   Switch,
   Text,
   toast,
   usePrompt,
 } from '@medusajs/ui';
-import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate, useParams, type UIMatch } from 'react-router-dom';
 
 import TemplatePreviewDrawer from '../../../../../components/templates/template-preview-drawer';
@@ -23,9 +32,18 @@ import {
   useSaveEmailTemplate,
   useToggleEmailTemplate,
 } from '../../../../../hooks/use-email-template';
+import { useEmailDesignConfiguration } from '../../../../../hooks/use-email-design-configuration';
 import type { VariableFormat } from '../../../../../../lib/rendering/variable-format';
 import { getApiErrorMessage } from '../../../../../lib/api-error';
-import type { EmailTemplateDraft } from '../../../../../lib/types';
+import type {
+  EmailTemplateDetail,
+  EmailTemplateDraft,
+  EmailTemplateSectionContent,
+  EmailTemplateSectionMode,
+  EmailTemplateSectionOptions,
+} from '../../../../../lib/types';
+import { resolveSharedEmailSectionHtml } from '../../../../../../lib/shared-email-sections';
+import { extractSharedSectionHtml } from '../../../../../components/design/shared-section-preview';
 import {
   attributesFor,
   FORMAT_LABELS,
@@ -40,6 +58,73 @@ import type { SubjectEditorHandle } from '../../../../../components/editor/subje
 
 const EmailTemplateEditor = lazy(
   () => import('../../../../../components/editor/email-template-editor'),
+);
+
+const DEFAULT_SECTION_OPTIONS: EmailTemplateSectionOptions = {
+  header_mode: 'shared',
+  footer_mode: 'shared',
+  header_content: null,
+  footer_content: null,
+};
+
+const toSectionContent = (
+  value: Record<string, unknown> | null | undefined,
+): EmailTemplateSectionContent | null => {
+  if (!value) {
+    return null;
+  }
+
+  const nested = value.editor_content;
+  const document =
+    nested && typeof nested === 'object'
+      ? (nested as Record<string, unknown>)
+      : value;
+
+  return {
+    editor_content: document,
+    html: resolveSharedEmailSectionHtml(value),
+  };
+};
+
+type SectionEditorHandle = EmailTemplateEditorHandle;
+
+const sectionEditorTemplate = (
+  template: EmailTemplateDetail,
+  section: 'header' | 'footer',
+  content: EmailTemplateSectionContent | null,
+): EmailTemplateDetail => ({
+  ...template,
+  template_key: `${template.template_key}-${section}`,
+  label: `${template.label} ${section}`,
+  subject_template: '',
+  editor_content: content?.editor_content ?? null,
+  html_template: content?.html
+    ? `<!doctype html><html><body>${content.html}</body></html>`
+    : null,
+  default_template: {
+    subject: '',
+    html: '<!doctype html><html><body><p></p></body></html>',
+  },
+});
+
+const ReadOnlySection = ({ html, label }: { html: string; label: string }) => (
+  <div className="border-ui-border-base bg-ui-bg-subtle rounded-lg border px-4 py-3">
+    <Text size="small" leading="compact" weight="plus">
+      {label}
+    </Text>
+    {html ? (
+      <iframe
+        title={label}
+        sandbox=""
+        srcDoc={`<!doctype html><html><body style="margin:0;padding:8px">${html}</body></html>`}
+        className="mt-2 h-32 w-full rounded-md border-0 bg-white"
+      />
+    ) : (
+      <Text size="small" leading="compact" className="text-ui-fg-subtle mt-2">
+        This shared section is empty.
+      </Text>
+    )}
+  </div>
 );
 
 // Lazy like the body editor, keeping `@tiptap/react` out of other routes.
@@ -68,13 +153,22 @@ const EmailTemplatePage = () => {
   } = useEmailTemplate(templateKey);
   const saveTemplate = useSaveEmailTemplate(templateKey);
   const toggleTemplate = useToggleEmailTemplate();
+  const design = useEmailDesignConfiguration();
 
   const subjectRef = useRef<SubjectEditorHandle>(null);
   const editorRef = useRef<EmailTemplateEditorHandle>(null);
+  const headerEditorRef = useRef<SectionEditorHandle>(null);
+  const footerEditorRef = useRef<SectionEditorHandle>(null);
   // Both editors are uncontrolled and read back on save; mirroring into state
   // would reseed them on every keystroke.
   const [subjectDirty, setSubjectDirty] = useState(false);
   const [bodyDirty, setBodyDirtyState] = useState(false);
+  const [sectionOptions, setSectionOptions] =
+    useState<EmailTemplateSectionOptions>(
+      template?.section_options ?? DEFAULT_SECTION_OPTIONS,
+    );
+  const [sectionDirty, setSectionDirty] = useState(false);
+  const sectionEdits = useRef(0);
   // Mirror for `getDraft`, which keeps a stable identity and can't read state.
   const bodyDirtyRef = useRef(false);
   const setBodyDirty = useCallback((dirty: boolean) => {
@@ -100,7 +194,47 @@ const EmailTemplatePage = () => {
     setBodyDirty(true);
   }, [setBodyDirty]);
 
-  const isDirty = subjectDirty || bodyDirty;
+  const isDirty = subjectDirty || bodyDirty || sectionDirty;
+
+  useEffect(() => {
+    if (template && !sectionDirty) {
+      setSectionOptions(template.section_options ?? DEFAULT_SECTION_OPTIONS);
+    }
+  }, [template, sectionDirty]);
+
+  const updateSectionOptions = useCallback(
+    (
+      update: (
+        current: EmailTemplateSectionOptions,
+      ) => EmailTemplateSectionOptions,
+    ) => {
+      setSectionOptions((current) => update(current));
+      sectionEdits.current += 1;
+      setSectionDirty(true);
+    },
+    [],
+  );
+
+  const setSectionMode = (
+    section: 'header' | 'footer',
+    mode: EmailTemplateSectionMode,
+  ) => {
+    const key = `${section}_mode` as const;
+    const contentKey = `${section}_content` as const;
+    updateSectionOptions((current) => ({
+      ...current,
+      [key]: mode,
+      [contentKey]:
+        mode === 'custom' && current[contentKey] === null
+          ? toSectionContent(design.data?.configuration[contentKey] ?? null)
+          : current[contentKey],
+    }));
+  };
+
+  const markSectionEdited = () => {
+    sectionEdits.current += 1;
+    setSectionDirty(true);
+  };
 
   const groups = useMemo(
     () => groupVariables(scalarVariables(template?.variables ?? [])),
@@ -144,6 +278,7 @@ const EmailTemplatePage = () => {
     // Before the export awaits, so edits made during it count as unsaved.
     const sentSubjectEdits = subjectEdits.current;
     const sentBodyEdits = bodyEdits.current;
+    const sentSectionEdits = sectionEdits.current;
 
     // Partial update: an untouched body is omitted, so an export can't
     // clobber the stored HTML.
@@ -158,12 +293,40 @@ const EmailTemplatePage = () => {
       }
     }
 
+    let updatedSectionOptions = sectionOptions;
+
+    try {
+      for (const section of ['header', 'footer'] as const) {
+        if (sectionOptions[`${section}_mode`] !== 'custom') {
+          continue;
+        }
+
+        const editorRefForSection =
+          section === 'header' ? headerEditorRef : footerEditorRef;
+        const body = await editorRefForSection.current?.getBody();
+
+        if (body) {
+          updatedSectionOptions = {
+            ...updatedSectionOptions,
+            [`${section}_content`]: {
+              editor_content: body.editor_content,
+              html: extractSharedSectionHtml(body.html_template),
+            },
+          };
+        }
+      }
+    } catch (exportError) {
+      toast.error(getApiErrorMessage(exportError));
+      return;
+    }
+
     saveTemplate.mutate(
       {
         ...(subjectDirty
           ? { subject_template: subjectRef.current?.getText() ?? '' }
           : {}),
         ...(body ?? {}),
+        ...(sectionDirty ? { section_options: updatedSectionOptions } : {}),
       },
       {
         onSuccess: () => {
@@ -172,6 +335,10 @@ const EmailTemplatePage = () => {
           }
           if (bodyEdits.current === sentBodyEdits) {
             setBodyDirty(false);
+          }
+          if (sectionEdits.current === sentSectionEdits) {
+            setSectionOptions(updatedSectionOptions);
+            setSectionDirty(false);
           }
           toast.success('Template saved.');
         },
@@ -386,17 +553,104 @@ const EmailTemplatePage = () => {
         </div>
       </Container>
 
+      <Container className="flex flex-col gap-y-3 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-y-1">
+            <Text size="small" leading="compact" weight="plus">
+              Header
+            </Text>
+            <Text size="small" leading="compact" className="text-ui-fg-subtle">
+              Choose whether this template inherits the shared header.
+            </Text>
+          </div>
+          <Select
+            value={sectionOptions.header_mode}
+            onValueChange={(value) =>
+              setSectionMode('header', value as EmailTemplateSectionMode)
+            }
+          >
+            <Select.Trigger className="w-44">
+              <Select.Value aria-label="Header mode" />
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value="shared">Shared</Select.Item>
+              <Select.Item value="hidden">Hidden</Select.Item>
+              <Select.Item value="custom">Custom</Select.Item>
+            </Select.Content>
+          </Select>
+        </div>
+        {sectionOptions.header_mode === 'shared' && (
+          <ReadOnlySection
+            label="Shared header · read only"
+            html={resolveSharedEmailSectionHtml(
+              design.data?.configuration.header_content,
+            )}
+          />
+        )}
+        {sectionOptions.header_mode === 'hidden' && (
+          <Text size="small" className="text-ui-fg-subtle">
+            The shared header will be hidden for this template.
+          </Text>
+        )}
+        {sectionOptions.header_mode === 'custom' && (
+          <div className="border-ui-border-base overflow-hidden rounded-lg border">
+            <div className="border-ui-border-base border-b px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Text size="small" className="text-ui-fg-subtle">
+                  Custom header · uses this email event’s variables
+                </Text>
+                <Button
+                  size="small"
+                  variant="secondary"
+                  onClick={() => {
+                    headerEditorRef.current?.resetSelectedStyles();
+                    markSectionEdited();
+                  }}
+                >
+                  Reset selected block style
+                </Button>
+              </div>
+            </div>
+            <Suspense fallback={<Skeleton className="h-72 w-full" />}>
+              <EmailTemplateEditor
+                key={`${template.template_key}-header`}
+                ref={headerEditorRef}
+                template={sectionEditorTemplate(
+                  template,
+                  'header',
+                  sectionOptions.header_content,
+                )}
+                onDirty={markSectionEdited}
+                themeOptions={design.data?.configuration.theme_options}
+              />
+            </Suspense>
+          </div>
+        )}
+      </Container>
+
       <Container className="overflow-hidden p-0">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-4">
           <Text size="small" weight="plus">
             Body
           </Text>
-          <Text
-            size="small"
-            className="text-ui-fg-subtle flex items-center gap-x-1.5"
-          >
-            Type <CodeChip>/</CodeChip> to add a block
-          </Text>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="small"
+              variant="secondary"
+              onClick={() => {
+                editorRef.current?.resetSelectedStyles();
+                markBodyEdited();
+              }}
+            >
+              Reset selected block style
+            </Button>
+            <Text
+              size="small"
+              className="text-ui-fg-subtle flex items-center gap-x-1.5"
+            >
+              Type <CodeChip>/</CodeChip> to add a block
+            </Text>
+          </div>
         </div>
 
         <div className="border-ui-border-base border-t">
@@ -405,9 +659,85 @@ const EmailTemplatePage = () => {
               ref={editorRef}
               template={template}
               onDirty={markBodyEdited}
+              themeOptions={design.data?.configuration.theme_options}
             />
           </Suspense>
         </div>
+      </Container>
+
+      <Container className="flex flex-col gap-y-3 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-y-1">
+            <Text size="small" leading="compact" weight="plus">
+              Footer
+            </Text>
+            <Text size="small" leading="compact" className="text-ui-fg-subtle">
+              Choose whether this template inherits the shared footer.
+            </Text>
+          </div>
+          <Select
+            value={sectionOptions.footer_mode}
+            onValueChange={(value) =>
+              setSectionMode('footer', value as EmailTemplateSectionMode)
+            }
+          >
+            <Select.Trigger className="w-44">
+              <Select.Value aria-label="Footer mode" />
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value="shared">Shared</Select.Item>
+              <Select.Item value="hidden">Hidden</Select.Item>
+              <Select.Item value="custom">Custom</Select.Item>
+            </Select.Content>
+          </Select>
+        </div>
+        {sectionOptions.footer_mode === 'shared' && (
+          <ReadOnlySection
+            label="Shared footer · read only"
+            html={resolveSharedEmailSectionHtml(
+              design.data?.configuration.footer_content,
+            )}
+          />
+        )}
+        {sectionOptions.footer_mode === 'hidden' && (
+          <Text size="small" className="text-ui-fg-subtle">
+            The shared footer will be hidden for this template.
+          </Text>
+        )}
+        {sectionOptions.footer_mode === 'custom' && (
+          <div className="border-ui-border-base overflow-hidden rounded-lg border">
+            <div className="border-ui-border-base border-b px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Text size="small" className="text-ui-fg-subtle">
+                  Custom footer · uses this email event’s variables
+                </Text>
+                <Button
+                  size="small"
+                  variant="secondary"
+                  onClick={() => {
+                    footerEditorRef.current?.resetSelectedStyles();
+                    markSectionEdited();
+                  }}
+                >
+                  Reset selected block style
+                </Button>
+              </div>
+            </div>
+            <Suspense fallback={<Skeleton className="h-72 w-full" />}>
+              <EmailTemplateEditor
+                key={`${template.template_key}-footer`}
+                ref={footerEditorRef}
+                template={sectionEditorTemplate(
+                  template,
+                  'footer',
+                  sectionOptions.footer_content,
+                )}
+                onDirty={markSectionEdited}
+                themeOptions={design.data?.configuration.theme_options}
+              />
+            </Suspense>
+          </div>
+        )}
       </Container>
 
       {previewing && (

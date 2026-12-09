@@ -95,6 +95,7 @@ export interface EmailTemplateDetail extends EmailTemplateListItem {
   editor_content: Record<string, unknown> | null;
   html_template: string | null;
   text_template: string | null;
+  section_options?: EmailTemplateSectionOptions;
   variables: EmailTemplateVariable[];
   snippets: EmailTemplateSnippet[];
   default_template: {
@@ -110,6 +111,21 @@ export interface SaveEmailTemplatePayload {
   editor_content?: Record<string, unknown> | null;
   html_template?: string | null;
   text_template?: string | null;
+  section_options?: EmailTemplateSectionOptions;
+}
+
+export type EmailTemplateSectionMode = 'shared' | 'hidden' | 'custom';
+
+export interface EmailTemplateSectionContent {
+  editor_content: Record<string, unknown>;
+  html: string;
+}
+
+export interface EmailTemplateSectionOptions {
+  header_mode: EmailTemplateSectionMode;
+  footer_mode: EmailTemplateSectionMode;
+  header_content: EmailTemplateSectionContent | null;
+  footer_content: EmailTemplateSectionContent | null;
 }
 
 export interface EmailTemplateDraft {

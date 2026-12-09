@@ -37,6 +37,7 @@ export type EmailTemplateBody = {
 
 export type EmailTemplateEditorHandle = {
   getBody: () => Promise<EmailTemplateBody>;
+  resetSelectedStyles: () => void;
 };
 
 type EmailTemplateEditorProps = {
@@ -228,6 +229,14 @@ const EmailTemplateEditor = forwardRef<
           html_template: composed.unformattedHtml,
           editor_content: editor.getJSON() as Record<string, unknown>,
         };
+      },
+      resetSelectedStyles: () => {
+        const commands = editor.commands as typeof editor.commands & {
+          unsetStyle?: () => boolean;
+        };
+
+        commands.unsetStyle?.();
+        editor.commands.updateAttributes('variable', { style: '' });
       },
     }),
     [editor],

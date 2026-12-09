@@ -19,10 +19,33 @@ export type EmailTemplateRecord = {
   enabled: boolean;
   subject_template: string;
   editor_content: Record<string, unknown> | null;
+  section_options?: EmailTemplateSectionOptions | null;
   html_template: string | null;
   text_template: string | null;
   updated_at?: Date | string;
 };
+
+export type EmailTemplateSectionMode = 'shared' | 'hidden' | 'custom';
+
+export type EmailTemplateSectionContent = {
+  editor_content: Record<string, unknown>;
+  html: string;
+};
+
+export type EmailTemplateSectionOptions = {
+  header_mode: EmailTemplateSectionMode;
+  footer_mode: EmailTemplateSectionMode;
+  header_content: EmailTemplateSectionContent | null;
+  footer_content: EmailTemplateSectionContent | null;
+};
+
+export const DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS: EmailTemplateSectionOptions =
+  {
+    header_mode: 'shared',
+    footer_mode: 'shared',
+    header_content: null,
+    footer_content: null,
+  };
 
 export type EmailTemplateListItem = {
   id: string | null;
@@ -41,6 +64,7 @@ export type EmailTemplateDetail = EmailTemplateListItem & {
   editor_content: Record<string, unknown> | null;
   html_template: string | null;
   text_template: string | null;
+  section_options: EmailTemplateSectionOptions;
   variables: EmailTemplateVariable[];
   snippets: EmailTemplateSnippet[];
   default_template: {
@@ -54,6 +78,7 @@ export type EmailTemplateDraft = {
   subject_template?: string;
   html_template?: string | null;
   text_template?: string | null;
+  section_options?: EmailTemplateSectionOptions;
 };
 
 export const findEmailTemplate = async (
@@ -132,7 +157,8 @@ const isCustomized = (
     row.subject_template !== definition.defaultTemplate.subject ||
     row.html_template !== null ||
     row.text_template !== null ||
-    row.editor_content !== null
+    row.editor_content !== null ||
+    row.section_options != null
   );
 };
 
@@ -226,6 +252,8 @@ export const buildEmailTemplateDetail = (
   editor_content: row?.editor_content ?? null,
   html_template: row?.html_template ?? null,
   text_template: row?.text_template ?? null,
+  section_options:
+    row?.section_options ?? DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS,
   variables: definition.variables,
   snippets: definition.snippets ?? [],
   default_template: definition.defaultTemplate,
