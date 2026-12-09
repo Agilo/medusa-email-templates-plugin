@@ -50,6 +50,14 @@ Save your changes, check a test email in your inbox, then enable the template. T
 
 Templates use [Liquid](https://liquidjs.com) for dynamic content. The plugin validates syntax when saving and generates a plain-text body from the rendered HTML when no separate text template is set.
 
+### Global email design
+
+Open **Settings → Email → Global Design** to select a built-in or application preset and adjust shared colors, typography, spacing, buttons, and the shared header and footer. New managed templates inherit the shared theme. In each template, choose **Shared**, **Hidden**, or **Custom** separately for its header and footer. Preview and test send use the current editor selections, including unsaved custom sections.
+
+Existing customized HTML is preserved when the plugin is upgraded. Its shared header and footer start as hidden so the email keeps its previous appearance. To migrate one, open it in the editor, choose **Shared** for the header or footer you want to adopt, and preview the result before saving. Local inline styles remain overrides; resetting a selected block's style lets it inherit the shared theme again. Explicit text templates are kept; otherwise the plain-text body is generated from the final composed HTML.
+
+Preview, test send, and production delivery use the same template composition and Liquid rendering path. Built-in and developer-defined email events support Liquid variables and repeating content. The generated email keeps its table-based layout and inline CSS for mail-client compatibility. Review important campaigns in Gmail, Outlook, and Apple Mail at desktop and mobile widths; browser preview alone cannot guarantee identical rendering in every client.
+
 ## Built-in emails
 
 Each email has its own editable template and enable switch.
@@ -221,6 +229,8 @@ export default defineConfig({
 ```
 
 The Admin design endpoint returns the built-in and custom presets together with the saved configuration. Selecting a different preset applies its theme defaults and starter sections while leaving individual email templates untouched.
+
+Application presets are registered in `medusa-config.ts` at startup. Give each custom preset a unique lowercase ID, provide complete `theme_options` and preview copy, and optionally include starter header and footer documents. The Admin preset list combines application presets with built-in presets; saving a preset only changes the shared design configuration.
 
 ## Compatibility
 

@@ -140,7 +140,7 @@ export const BUILT_IN_EMAIL_DESIGN_PRESETS = [
       lineHeight: 1.35,
       buttonRadius: 2,
       dividerThickness: 2,
-      fontFamily: "'Segoe UI',Helvetica,Arial,sans-serif",
+      fontFamily: EMAIL_DESIGN.fontFamily,
     },
     preview: {
       heading: 'ORDER CONFIRMED',

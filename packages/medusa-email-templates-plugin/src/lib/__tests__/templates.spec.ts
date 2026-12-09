@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { EmailEventDefinition } from '../events/types';
 import {
+  DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS,
   buildEmailTemplateDetail,
   buildSampleData,
   findEnabledEmailTemplate,
@@ -118,6 +119,20 @@ describe('buildEmailTemplateDetail', () => {
   it('is never customised without a saved row', () => {
     expect(detail(null)).toMatchObject({ id: null, is_customized: false });
   });
+
+  it('keeps legacy customized HTML on its existing design until opt-in', () => {
+    expect(detail({}).section_options).toMatchObject({
+      header_mode: 'hidden',
+      footer_mode: 'hidden',
+    });
+  });
+
+  it('keeps new managed templates inheriting shared sections', () => {
+    expect(detail(null).section_options).toMatchObject({
+      header_mode: 'shared',
+      footer_mode: 'shared',
+    });
+  });
 });
 
 describe('subject variable warnings', () => {
@@ -214,7 +229,46 @@ describe('resolveEmailTemplateSource', () => {
       subject_template: 'Default subject',
       html_template: '<p>Default html</p>',
       text_template: 'Default text',
+      section_options: DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS,
+      apply_global_design: true,
     });
+  });
+
+  it('carries unsaved section choices through the render source', () => {
+    const sectionOptions = {
+      header_mode: 'hidden' as const,
+      footer_mode: 'custom' as const,
+      header_content: null,
+      footer_content: {
+        editor_content: { type: 'doc' },
+        html: '<p>Draft footer</p>',
+      },
+    };
+
+    expect(
+      resolveEmailTemplateSource(definition, row, {
+        section_options: sectionOptions,
+      }),
+    ).toMatchObject({
+      section_options: sectionOptions,
+      apply_global_design: false,
+    });
+  });
+
+  it('does not apply the global theme to legacy custom HTML until opt-in', () => {
+    expect(resolveEmailTemplateSource(definition, row)).toMatchObject({
+      section_options: { header_mode: 'hidden', footer_mode: 'hidden' },
+      apply_global_design: false,
+    });
+
+    expect(
+      resolveEmailTemplateSource(definition, row, {
+        section_options: {
+          ...DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS,
+          header_mode: 'shared',
+        },
+      }),
+    ).toMatchObject({ apply_global_design: true });
   });
 });
 
