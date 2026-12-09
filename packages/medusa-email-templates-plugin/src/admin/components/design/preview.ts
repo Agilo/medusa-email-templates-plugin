@@ -28,7 +28,7 @@ export const applyEmailDesignToPreview = (
     ${cardSelector} > tbody > tr > td { padding: ${options.cardPadding}px !important; }
     h1, h2, h3 { color: ${options.textColor} !important; font-family: ${options.fontFamily} !important; font-size: ${options.headingFontSize}px !important; font-weight: ${options.headingFontWeight} !important; line-height: ${options.lineHeight} !important; }
     h1 + *, h2 + *, h3 + *, hr + * { margin-top: ${options.sectionSpacing}px !important; }
-    ${cardSelector} tbody > tr + tr > td { padding-top: ${options.sectionSpacing}px !important; }
+    ${cardSelector} > tbody > tr + tr > td { padding-top: ${options.sectionSpacing}px !important; }
     p { color: ${options.textColor} !important; font-family: ${options.fontFamily} !important; font-size: ${options.bodyFontSize}px !important; font-weight: ${options.bodyFontWeight} !important; line-height: ${options.lineHeight} !important; margin-bottom: ${options.paragraphSpacing}px !important; }
     small, [data-muted], p:last-of-type { color: ${options.mutedColor} !important; }
     [data-id="react-email-button"] { background-color: ${buttonBackground} !important; color: ${buttonText} !important; border: ${buttonBorder} !important; border-radius: ${options.buttonRadius}px !important; font-family: ${options.fontFamily} !important; font-size: ${options.bodyFontSize}px !important; font-weight: ${options.bodyFontWeight} !important; }

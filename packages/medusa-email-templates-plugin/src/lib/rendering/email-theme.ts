@@ -18,6 +18,7 @@ export const createEmailThemeStyles = (
     color: design.textColor,
     width: design.cardWidth,
     borderRadius: design.cardRadius,
+    border: `1px solid ${design.borderColor}`,
     margin: `${design.pageGutter}px auto`,
     borderColor: design.borderColor,
     /* React Email export reads longhands; the Inspector reads the shorthand. */
@@ -62,7 +63,7 @@ export const createEmailThemeStyles = (
     fontFamily: design.fontFamily,
     fontSize: design.bodyFontSize,
     fontWeight: design.bodyFontWeight,
-    lineHeight: design.lineHeight,
+    lineHeight: design.lineHeight * 100,
     marginBottom: `${design.paragraphSpacing}px`,
     paddingTop: 0,
     paddingBottom: 0,
