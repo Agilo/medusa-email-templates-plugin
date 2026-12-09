@@ -30,7 +30,11 @@ const styleForTag = (
     }
   };
 
-  const isCard = /\bdata-card(?:\s|=|>)/i.test(attributes);
+  const isCard =
+    /\bdata-card(?:\s|=|>)/i.test(attributes) ||
+    (tag === 'table' &&
+      /\balign=["']center["']/i.test(attributes) &&
+      declarations.get('max-width') === `${EMAIL_DESIGN.cardWidth}px`);
   const isButton = /data-id=["']react-email-button["']/i.test(attributes);
 
   if (tag === 'body') {
