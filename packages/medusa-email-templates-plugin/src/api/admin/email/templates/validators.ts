@@ -31,6 +31,7 @@ const draftSchema = z.strictObject({
   subject_template: z.string().min(1).max(MAX_SUBJECT).optional(),
   html_template: z.string().max(MAX_HTML).nullable().optional(),
   text_template: z.string().max(MAX_TEXT).nullable().optional(),
+  section_options: EmailTemplateSectionOptionsSchema.optional(),
 });
 
 export const PostEmailTemplatePreviewSchema = z.strictObject({

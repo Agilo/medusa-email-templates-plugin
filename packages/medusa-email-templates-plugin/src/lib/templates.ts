@@ -47,6 +47,31 @@ export const DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS: EmailTemplateSectionOptions
     footer_content: null,
   };
 
+/**
+ * Older customized HTML predates shared sections. Keep it visually intact
+ * until the merchant saves the new section settings for that template.
+ */
+export const resolveEmailTemplateSectionOptions = (
+  row: Pick<
+    EmailTemplateRecord,
+    'html_template' | 'editor_content' | 'section_options'
+  > | null,
+): EmailTemplateSectionOptions => {
+  if (row?.section_options) {
+    return row.section_options;
+  }
+
+  if (row?.html_template || row?.editor_content) {
+    return {
+      ...DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS,
+      header_mode: 'hidden',
+      footer_mode: 'hidden',
+    };
+  }
+
+  return DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS;
+};
+
 export type EmailTemplateListItem = {
   id: string | null;
   template_key: string;
@@ -138,6 +163,10 @@ export const findEnabledEmailTemplate = async (
       html: row.html_template,
       text: row.text_template,
     }),
+    section_options: resolveEmailTemplateSectionOptions(row),
+    apply_global_design:
+      (row.html_template === null && row.editor_content === null) ||
+      row.section_options != null,
   };
 };
 
@@ -252,8 +281,7 @@ export const buildEmailTemplateDetail = (
   editor_content: row?.editor_content ?? null,
   html_template: row?.html_template ?? null,
   text_template: row?.text_template ?? null,
-  section_options:
-    row?.section_options ?? DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS,
+  section_options: resolveEmailTemplateSectionOptions(row),
   variables: definition.variables,
   snippets: definition.snippets ?? [],
   default_template: definition.defaultTemplate,
@@ -306,5 +334,12 @@ export const resolveEmailTemplateSource = (
       definition.defaultTemplate.subject,
     html_template: html ?? definition.defaultTemplate.html,
     text_template: resolveTextTemplate(definition, { html, text }),
+    section_options:
+      draft?.section_options ?? resolveEmailTemplateSectionOptions(row),
+    apply_global_design:
+      draft?.section_options?.header_mode === 'shared' ||
+      draft?.section_options?.footer_mode === 'shared' ||
+      (row?.html_template == null && row?.editor_content == null) ||
+      row?.section_options != null,
   };
 };

@@ -9,6 +9,9 @@ export type EmailTemplateSource = {
   subject_template: string;
   html_template?: string | null;
   text_template?: string | null;
+  section_options?: import('../templates').EmailTemplateSectionOptions;
+  /** Existing customized HTML is themed only after opting into shared design. */
+  apply_global_design?: boolean;
 };
 
 export type RenderedEmailContent = {

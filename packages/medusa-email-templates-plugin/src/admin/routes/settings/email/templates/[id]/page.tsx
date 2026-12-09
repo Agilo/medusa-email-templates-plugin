@@ -167,6 +167,7 @@ const EmailTemplatePage = () => {
     useState<EmailTemplateSectionOptions>(
       template?.section_options ?? DEFAULT_SECTION_OPTIONS,
     );
+  const sectionOptionsRef = useRef(sectionOptions);
   const [sectionDirty, setSectionDirty] = useState(false);
   const sectionEdits = useRef(0);
   // Mirror for `getDraft`, which keeps a stable identity and can't read state.
@@ -197,6 +198,10 @@ const EmailTemplatePage = () => {
   const isDirty = subjectDirty || bodyDirty || sectionDirty;
 
   useEffect(() => {
+    sectionOptionsRef.current = sectionOptions;
+  }, [sectionOptions]);
+
+  useEffect(() => {
     if (template && !sectionDirty) {
       setSectionOptions(template.section_options ?? DEFAULT_SECTION_OPTIONS);
     }
@@ -208,7 +213,11 @@ const EmailTemplatePage = () => {
         current: EmailTemplateSectionOptions,
       ) => EmailTemplateSectionOptions,
     ) => {
-      setSectionOptions((current) => update(current));
+      setSectionOptions((current) => {
+        const next = update(current);
+        sectionOptionsRef.current = next;
+        return next;
+      });
       sectionEdits.current += 1;
       setSectionDirty(true);
     },
@@ -257,7 +266,7 @@ const EmailTemplatePage = () => {
    * preview drawer keys an effect on it.
    *
    * - An empty subject is omitted (the schema requires `min(1)`).
-   * - Only `html_template` is sent; the draft schema is strict.
+   * - The current section modes and custom fragments are sent with the draft.
    * - The body is sent only once edited. Untouched, the server renders the
    *   stored HTML, exactly as a real send would; the editor's re-export can
    *   differ for HTML written outside the editor.
@@ -267,10 +276,32 @@ const EmailTemplatePage = () => {
     const body = bodyDirtyRef.current
       ? await editorRef.current?.getBody()
       : undefined;
+    let currentSections = sectionOptionsRef.current;
+
+    for (const section of ['header', 'footer'] as const) {
+      if (currentSections[`${section}_mode`] !== 'custom') {
+        continue;
+      }
+
+      const sectionEditorRef =
+        section === 'header' ? headerEditorRef : footerEditorRef;
+      const sectionBody = await sectionEditorRef.current?.getBody();
+
+      if (sectionBody) {
+        currentSections = {
+          ...currentSections,
+          [`${section}_content`]: {
+            editor_content: sectionBody.editor_content,
+            html: extractSharedSectionHtml(sectionBody.html_template),
+          },
+        };
+      }
+    }
 
     return {
       ...(subject ? { subject_template: subject } : {}),
       ...(body ? { html_template: body.html_template } : {}),
+      section_options: currentSections,
     };
   }, []);
 
@@ -337,6 +368,7 @@ const EmailTemplatePage = () => {
             setBodyDirty(false);
           }
           if (sectionEdits.current === sentSectionEdits) {
+            sectionOptionsRef.current = updatedSectionOptions;
             setSectionOptions(updatedSectionOptions);
             setSectionDirty(false);
           }

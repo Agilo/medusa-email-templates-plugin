@@ -132,6 +132,7 @@ export interface EmailTemplateDraft {
   subject_template?: string;
   html_template?: string | null;
   text_template?: string | null;
+  section_options?: EmailTemplateSectionOptions;
 }
 
 export interface EmailTemplatePreview {

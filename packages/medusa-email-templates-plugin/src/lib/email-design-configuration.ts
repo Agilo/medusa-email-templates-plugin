@@ -81,14 +81,25 @@ export type PostEmailDesignConfiguration = z.infer<
 >;
 
 export const resolveEmailDesignConfiguration = (
-  stored?: Partial<EmailDesignConfiguration> | null,
-): EmailDesignConfiguration => ({
-  active_preset:
-    stored?.active_preset ?? DEFAULT_EMAIL_DESIGN_CONFIGURATION.active_preset,
-  theme_options: {
-    ...DEFAULT_EMAIL_DESIGN_CONFIGURATION.theme_options,
-    ...stored?.theme_options,
-  },
-  header_content: stored?.header_content ?? null,
-  footer_content: stored?.footer_content ?? null,
-});
+  stored?: {
+    active_preset?: string | null;
+    theme_options?: Record<string, unknown> | null;
+    header_content?: Record<string, unknown> | null;
+    footer_content?: Record<string, unknown> | null;
+  } | null,
+): EmailDesignConfiguration => {
+  const parsedTheme = EmailDesignThemeOptionsSchema.partial().safeParse(
+    stored?.theme_options ?? {},
+  );
+
+  return {
+    active_preset:
+      stored?.active_preset ?? DEFAULT_EMAIL_DESIGN_CONFIGURATION.active_preset,
+    theme_options: {
+      ...DEFAULT_EMAIL_DESIGN_CONFIGURATION.theme_options,
+      ...(parsedTheme.success ? parsedTheme.data : {}),
+    },
+    header_content: stored?.header_content ?? null,
+    footer_content: stored?.footer_content ?? null,
+  };
+};

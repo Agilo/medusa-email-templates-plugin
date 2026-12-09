@@ -4,6 +4,8 @@ import type EmailTemplatesModuleService from '../modules/email-templates/service
 import { hasSubject, isRenderedContent } from './content';
 import { invalidDataError } from './errors';
 import { getEmailEventDefinitionByTemplateKey } from './events';
+import { composeEmailTemplate } from './compose-email-template';
+import { resolveEmailDesignConfiguration } from './email-design-configuration';
 import {
   renderEmailTemplate,
   type RenderedEmailContent,
@@ -61,5 +63,15 @@ export const resolveEmailContent = async (
     );
   }
 
-  return renderEmailTemplate(template, notification.data);
+  const [storedDesign] = await service.listEmailDesignConfigurations({
+    configuration_key: 'default',
+  });
+
+  return renderEmailTemplate(
+    composeEmailTemplate(
+      template,
+      resolveEmailDesignConfiguration(storedDesign),
+    ),
+    notification.data,
+  );
 };
