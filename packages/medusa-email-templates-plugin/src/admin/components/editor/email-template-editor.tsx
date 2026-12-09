@@ -1,6 +1,6 @@
 import { composeReactEmail } from '@react-email/editor/core';
 import { StarterKit } from '@react-email/editor/extensions';
-import { EmailTheming, extendTheme } from '@react-email/editor/plugins';
+import { EmailTheming } from '@react-email/editor/plugins';
 import {
   BubbleMenu,
   defaultSlashCommands,
@@ -13,7 +13,7 @@ import '@react-email/editor/themes/default.css';
 import { EditorContent, EditorContext, useEditor } from '@tiptap/react';
 import { forwardRef, useImperativeHandle, useMemo, type FC } from 'react';
 
-import { EMAIL_DESIGN } from '../../../lib/events/built-in/default-templates/design';
+import { createEmailTheme } from '../../../lib/rendering/email-theme';
 import type {
   EmailDesignThemeOptions,
   EmailTemplateDetail,
@@ -52,36 +52,7 @@ type EmailTemplateEditorProps = {
  */
 const InspectorBreadcrumb = Inspector.Breadcrumb as unknown as FC;
 
-export const createEmailTheme = (
-  design: EmailDesignThemeOptions = EMAIL_DESIGN,
-) =>
-  extendTheme('basic', {
-    body: {
-      backgroundColor: design.pageBackground,
-      color: design.textColor,
-      fontFamily: design.fontFamily,
-      fontSize: design.bodyFontSize,
-      lineHeight: design.lineHeight,
-    },
-    container: {
-      backgroundColor: design.cardBackground,
-      color: design.textColor,
-      width: design.cardWidth,
-      borderRadius: design.cardRadius,
-      margin: `${design.pageGutter}px auto`,
-      /*
-       * Both forms are needed. The export reads the longhands (the theme's
-       * defaults are longhand zeros). The Inspector reads only `padding`;
-       * without it the panel shows the global default of 8 and editing it would
-       * write a shorthand over the longhands.
-       */
-      padding: design.cardPadding,
-      paddingTop: design.cardPadding,
-      paddingRight: design.cardPadding,
-      paddingBottom: design.cardPadding,
-      paddingLeft: design.cardPadding,
-    },
-  });
+export { createEmailTheme };
 
 export const EMAIL_THEME = createEmailTheme();
 

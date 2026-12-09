@@ -2,8 +2,7 @@ import { createStep, StepResponse } from '@medusajs/framework/workflows-sdk';
 
 import { invalidDataError } from '../../lib/errors';
 import { getEmailEventDefinitionByTemplateKey } from '../../lib/events';
-import { renderEmailTemplate } from '../../lib/rendering/render-template';
-import { composeEmailTemplate } from '../../lib/compose-email-template';
+import { renderComposedEmailTemplate } from '../../lib/rendering/render-composed-email-template';
 import { resolveEmailDesignConfiguration } from '../../lib/email-design-configuration';
 import {
   buildSampleData,
@@ -45,7 +44,7 @@ export const renderEmailTemplateStep = createStep(
     const data = buildSampleData(definition, input.data);
 
     return new StepResponse(
-      await renderEmailTemplate(composeEmailTemplate(source, design), data),
+      await renderComposedEmailTemplate(source, design, data),
     );
   },
 );

@@ -5,6 +5,7 @@ import { resolveEmailDesignConfiguration } from '../email-design-configuration';
 import type { EmailTemplateSource } from '../rendering/render-template';
 import { renderEmailTemplate } from '../rendering/render-template';
 import type { EmailTemplateSectionOptions } from '../templates';
+import { applyEmailDesignToPreview } from '../../admin/components/design/preview';
 
 const sharedSection = (text: string) => ({
   editor_content: { type: 'doc' },
@@ -12,14 +13,15 @@ const sharedSection = (text: string) => ({
 });
 
 const source = (
-  section_options: EmailTemplateSectionOptions,
+  sectionOptions: EmailTemplateSectionOptions,
   overrides: Partial<EmailTemplateSource> = {},
 ): EmailTemplateSource => ({
   template_key: 'custom-order-event',
   subject_template: 'Order #{{ order.number }}',
   html_template: `<!doctype html><html><body style="margin:0;padding:0;background-color:#f6f6f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#111827"><table data-card="" style="max-width:600px;margin:8px auto;background-color:#ffffff;border-radius:8px"><tbody><tr><td style="padding:24px"><h1 style="font-size:24px;font-weight:700;line-height:1.5">Order</h1><p style="color:#ff0000;font-size:20px">Local override</p><table><tbody>{% for item in order.items %}<tr><td>{{ item.title }}</td></tr>{% endfor %}</tbody></table></td></tr></tbody></table></body></html>`,
   text_template: null,
-  section_options,
+  is_default_html: true,
+  section_options: sectionOptions,
   apply_global_design: true,
   ...overrides,
 });
@@ -32,12 +34,116 @@ const defaultSections: EmailTemplateSectionOptions = {
 };
 
 describe('composeEmailTemplate', () => {
+  it('composes editor documents once, applies inherited theme styles, and preserves local styles', async () => {
+    const section = (value: string) => ({
+      editor_content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: value }],
+          },
+        ],
+      },
+      html: `<p>${value}</p>`,
+    });
+    const configuration = resolveEmailDesignConfiguration({
+      theme_options: {
+        pageBackground: '#eef2ff',
+        cardBackground: '#fff7ed',
+        textColor: '#b91c1c',
+        borderColor: '#cbd5e1',
+        paragraphSpacing: 28,
+        sectionSpacing: 36,
+      },
+      header_content: section('Shared header'),
+      footer_content: section('Shared footer'),
+    });
+    const template = source(defaultSections, {
+      editor_content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'container',
+            content: [
+              {
+                type: 'heading',
+                attrs: { level: 2 },
+                content: [{ type: 'text', text: 'Order heading' }],
+              },
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Inherited text' }],
+              },
+              {
+                type: 'paragraph',
+                attrs: { style: 'color:#111827' },
+                content: [{ type: 'text', text: 'Local text' }],
+              },
+              {
+                type: 'repeat',
+                attrs: { source: 'order.items' },
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [
+                      {
+                        type: 'variable',
+                        attrs: { key: 'item.title', format: 'text' },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      is_default_html: false,
+    });
+
+    const composed = await composeEmailTemplate(template, configuration);
+    const previewHtml = applyEmailDesignToPreview(
+      composed.html_template ?? '',
+      configuration.theme_options,
+    );
+    const rendered = await renderEmailTemplate(composed, {
+      order: { number: 42, items: [{ title: 'Shirt' }, { title: 'Cap' }] },
+    });
+
+    expect(composed.html_template?.match(/<html\b/g) ?? []).toHaveLength(1);
+    expect(rendered.html.indexOf('Shared header')).toBeLessThan(
+      rendered.html.indexOf('Order heading'),
+    );
+    expect(rendered.html.indexOf('Order heading')).toBeLessThan(
+      rendered.html.indexOf('Shared footer'),
+    );
+    expect(rendered.html).toContain('background-color:#eef2ff');
+    expect(rendered.html).toContain('background-color:#fff7ed');
+    expect(rendered.html).toContain('border-color:#cbd5e1');
+    expect(rendered.html).toContain('color:#b91c1c');
+    expect(rendered.html).toContain('color:#111827');
+    expect(rendered.html).toMatch(/<p[^>]*>Inherited text<\/p>/);
+    expect(rendered.html.match(/<p[^>]*>Inherited text<\/p>/)?.[0]).toContain(
+      'color:#b91c1c',
+    );
+    expect(rendered.html.match(/<p[^>]*>Local text<\/p>/)?.[0]).toContain(
+      'color:#111827',
+    );
+    expect(rendered.html).toContain('margin-bottom:28px');
+    expect(rendered.html).toContain('margin-bottom:36px');
+    expect(previewHtml).toContain('margin-bottom: 28px !important');
+    expect(previewHtml).toContain('margin-top: 36px !important');
+    expect(rendered.html).toContain('Shirt');
+    expect(rendered.html).toContain('Cap');
+  });
+
   it('composes shared, hidden and custom sections around a Liquid body', async () => {
     const configuration = resolveEmailDesignConfiguration({
       header_content: sharedSection('Shared header'),
       footer_content: sharedSection('Shared footer'),
     });
-    const template = composeEmailTemplate(
+    const template = await composeEmailTemplate(
       source({
         ...defaultSections,
         footer_mode: 'custom',
@@ -65,7 +171,7 @@ describe('composeEmailTemplate', () => {
     expect(rendered.text).toContain('Template footer');
   });
 
-  it('applies the selected global theme while preserving local inline overrides', () => {
+  it('applies the selected global theme while preserving local inline overrides', async () => {
     const configuration = resolveEmailDesignConfiguration({
       theme_options: {
         pageBackground: '#eef2ff',
@@ -73,9 +179,8 @@ describe('composeEmailTemplate', () => {
         cardPadding: 32,
       },
     });
-    const compiled = composeEmailTemplate(
-      source(defaultSections),
-      configuration,
+    const compiled = (
+      await composeEmailTemplate(source(defaultSections), configuration)
     ).html_template;
 
     expect(compiled).toContain('background-color:#eef2ff');
@@ -84,10 +189,33 @@ describe('composeEmailTemplate', () => {
     expect(compiled).toContain('color:#ff0000;font-size:20px');
   });
 
-  it('does not restyle a legacy customized template before opt-in', () => {
+  it('preserves explicit legacy styles and adds missing inherited styles', async () => {
+    const customHtml =
+      '<html><body style="background-color:#f6f6f6"><p style="color:#111827">Explicit</p><p>Inherited</p></body></html>';
+    const composed = await composeEmailTemplate(
+      source(defaultSections, {
+        html_template: customHtml,
+        is_default_html: false,
+      }),
+      resolveEmailDesignConfiguration({
+        theme_options: {
+          pageBackground: '#eef2ff',
+          textColor: '#b91c1c',
+          paragraphSpacing: 28,
+        },
+      }),
+    );
+
+    expect(composed.html_template).toContain('background-color:#f6f6f6');
+    expect(composed.html_template).toContain('color:#111827');
+    expect(composed.html_template).toContain('font-size:16px');
+    expect(composed.html_template).toContain('margin-bottom:28px');
+  });
+
+  it('does not restyle a legacy customized template before opt-in', async () => {
     const customHtml =
       '<html><body><p style="color:#f00">Legacy</p></body></html>';
-    const compiled = composeEmailTemplate(
+    const compiled = await composeEmailTemplate(
       source(
         { ...defaultSections, header_mode: 'hidden', footer_mode: 'hidden' },
         { html_template: customHtml, apply_global_design: false },
@@ -103,7 +231,7 @@ describe('composeEmailTemplate', () => {
 
   it('preserves an explicit text alternative', async () => {
     const rendered = await renderEmailTemplate(
-      composeEmailTemplate(
+      await composeEmailTemplate(
         source(defaultSections, {
           text_template: 'Plain order {{ order.number }}',
         }),

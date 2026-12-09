@@ -227,8 +227,10 @@ describe('resolveEmailTemplateSource', () => {
     expect(resolveEmailTemplateSource(definition, null)).toEqual({
       template_key: 'order-placed',
       subject_template: 'Default subject',
+      editor_content: null,
       html_template: '<p>Default html</p>',
       text_template: 'Default text',
+      is_default_html: true,
       section_options: DEFAULT_EMAIL_TEMPLATE_SECTION_OPTIONS,
       apply_global_design: true,
     });
@@ -251,7 +253,7 @@ describe('resolveEmailTemplateSource', () => {
       }),
     ).toMatchObject({
       section_options: sectionOptions,
-      apply_global_design: false,
+      apply_global_design: true,
     });
   });
 

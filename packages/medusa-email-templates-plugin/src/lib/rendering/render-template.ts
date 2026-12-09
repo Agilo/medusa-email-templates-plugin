@@ -7,8 +7,11 @@ import { sanitizeTemplateContext } from './sanitize-context';
 export type EmailTemplateSource = {
   template_key: string;
   subject_template: string;
+  editor_content?: Record<string, unknown> | null;
   html_template?: string | null;
   text_template?: string | null;
+  /** HTML-only built-in markup may safely replace its known theme defaults. */
+  is_default_html?: boolean;
   section_options?: import('../templates').EmailTemplateSectionOptions;
   /** Existing customized HTML is themed only after opting into shared design. */
   apply_global_design?: boolean;

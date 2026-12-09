@@ -101,6 +101,7 @@ export type EmailTemplateDetail = EmailTemplateListItem & {
 
 export type EmailTemplateDraft = {
   subject_template?: string;
+  editor_content?: Record<string, unknown> | null;
   html_template?: string | null;
   text_template?: string | null;
   section_options?: EmailTemplateSectionOptions;
@@ -158,7 +159,9 @@ export const findEnabledEmailTemplate = async (
   return {
     template_key: row.template_key,
     subject_template: row.subject_template,
+    editor_content: row.editor_content,
     html_template: row.html_template ?? definition.defaultTemplate.html,
+    is_default_html: row.html_template == null && row.editor_content == null,
     text_template: resolveTextTemplate(definition, {
       html: row.html_template,
       text: row.text_template,
@@ -328,6 +331,12 @@ export const resolveEmailTemplateSource = (
 
   return {
     template_key: definition.templateKey,
+    editor_content: draft?.editor_content ?? row?.editor_content ?? null,
+    is_default_html:
+      draft?.editor_content == null &&
+      draft?.html_template == null &&
+      row?.html_template == null &&
+      row?.editor_content == null,
     subject_template:
       draft?.subject_template ??
       row?.subject_template ??
@@ -337,8 +346,7 @@ export const resolveEmailTemplateSource = (
     section_options:
       draft?.section_options ?? resolveEmailTemplateSectionOptions(row),
     apply_global_design:
-      draft?.section_options?.header_mode === 'shared' ||
-      draft?.section_options?.footer_mode === 'shared' ||
+      draft?.section_options != null ||
       (row?.html_template == null && row?.editor_content == null) ||
       row?.section_options != null,
   };

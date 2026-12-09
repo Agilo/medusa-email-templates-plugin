@@ -1,19 +1,19 @@
-# React Email composition spike
+# React Email composition
 
-## Result
+## Production approach
 
-`src/lib/rendering/__tests__/composition-spike.spec.ts` is a focused proof of concept that runs in Vitest's Node environment. It creates a headless TipTap editor, combines separate header, body, and footer document nodes, calls `composeReactEmail` once, and sends the generated HTML through the existing Liquid renderer. `src/admin/components/editor/__tests__/composition-canvas-spike.spec.tsx` mounts the editor in jsdom and verifies that changing theme styles updates the canvas while preserving unsaved text.
+When a template has structured editor content, the renderer selects the header and footer documents, combines their nodes with the body document, and exports one React Email document. It writes the current shared theme to that composed document's `GlobalContent` once, then renders Liquid. Preview and test-send use the same `renderComposedEmailTemplate` function as production delivery.
 
-The tests confirm that composition does not need a browser, produces one email document in section order, applies persisted theme styles, preserves a local inline style, and leaves Liquid interpolation for the existing render step. They also verify that changing theme styles updates the mounted canvas and that both the editor document and compiled output retain unsaved text. For headless composition, theme overrides must already be in the editor document's `GlobalContent`; the editor UI normally seeds them when it mounts.
+This keeps local formatting on its editor nodes. A local style remains explicit even when its value happens to equal a built-in default. Nodes without a local style inherit the shared theme. Paragraph and heading spacing are part of the shared React Email theme, so the exported email uses the same values as the editor preview.
 
-## Recommended approach for shared design
+## HTML-only compatibility path
 
-- Keep structured editor documents as the source of truth.
-- Compose the shared header, template body, and shared footer into one editor document, then call `composeReactEmail` once immediately before preview, test send, and delivery. This lets shared edits propagate without resaving each event template.
-- Run Liquid after composition so both the subject and composed HTML use the existing variable and escaping behavior.
-- Keep existing `html_template` values as the compatibility path for templates that have not adopted shared design.
-- Do not concatenate separately compiled HTML fragments. Each export may include its own outer email shell, creating invalid nested documents.
+Some existing templates and developer-defined events only have HTML and no structured editor document. Those continue through the HTML compatibility path so an upgrade does not discard markup that the editor cannot represent. Shared sections are inserted into that HTML, Liquid is rendered afterwards, and the theme fills missing inline styles. Customized HTML keeps existing inline values, including values equal to the old defaults. Only known built-in default HTML is allowed to replace its known default styles.
 
-## Scope and follow-up
+When an HTML-only template is opened and saved in the editor, its structured document becomes the source for subsequent preview, test-send, and production rendering. HTML-only shared sections likewise use the compatibility path until edited and saved as documents.
 
-This spike validates headless composition, the HTML/Liquid boundary, theme updates on the mounted canvas, and preservation of unsaved editor content. It does not change persistence or production delivery; implement the recommended render-time composition in the later rendering and migration task.
+## Coverage
+
+Unit tests exercise both paths. Structured-document tests cover one-shell composition, shared/custom/hidden sections, inherited styles, local overrides, Liquid variables and repeat blocks, and equality between production resolution and the shared preview/test-send renderer. HTML compatibility tests cover legacy templates, missing inherited styles, and explicit local styles that match a default. Template resolution tests cover legacy draft opt-in before and after saving section options.
+
+The renderer still produces table-based markup with inline styles for email client compatibility. Browser preview cannot guarantee identical layout in every mail client; review important templates in Gmail, Outlook, and Apple Mail.

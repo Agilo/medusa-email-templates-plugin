@@ -4,12 +4,14 @@ import {
   applySharedEmailSections,
   resolveSharedEmailSectionHtml,
 } from './shared-email-sections';
+import { composeEmailDocument } from './rendering/compose-email-document';
 import type { EmailTemplateSource } from './rendering/render-template';
 
 const styleForTag = (
   tag: string,
   attributes: string,
   options: EmailDesignConfiguration['theme_options'],
+  replaceDefaults: boolean,
 ): string | null => {
   const styleMatch = attributes.match(/\bstyle\s*=\s*(["'])(.*?)\1/i);
   const declarations = new Map<string, string>();
@@ -24,8 +26,20 @@ const styleForTag = (
     }
   }
 
-  const setDefault = (property: string, original: string, value: string) => {
-    if (declarations.get(property)?.toLowerCase() === original.toLowerCase()) {
+  const setDefault = (
+    property: string,
+    original: string,
+    value: string,
+    shorthand?: string,
+  ) => {
+    const current = declarations.get(property);
+    const hasExplicitShorthand = shorthand && declarations.has(shorthand);
+
+    if (
+      current === undefined
+        ? !hasExplicitShorthand || replaceDefaults
+        : replaceDefaults && current.toLowerCase() === original.toLowerCase()
+    ) {
       declarations.set(property, value);
     }
   };
@@ -119,6 +133,12 @@ const styleForTag = (
       String(options.lineHeight),
     );
     setDefault('color', EMAIL_DESIGN.textColor, options.textColor);
+    setDefault(
+      'margin-bottom',
+      `${EMAIL_DESIGN.sectionSpacing}px`,
+      `${options.sectionSpacing}px`,
+      'margin',
+    );
   }
 
   if (tag === 'p') {
@@ -140,6 +160,12 @@ const styleForTag = (
     );
     setDefault('color', EMAIL_DESIGN.textColor, options.textColor);
     setDefault('color', EMAIL_DESIGN.mutedColor, options.mutedColor);
+    setDefault(
+      'margin-bottom',
+      `${EMAIL_DESIGN.paragraphSpacing}px`,
+      `${options.paragraphSpacing}px`,
+      'margin',
+    );
   }
 
   if (tag === 'a') {
@@ -210,11 +236,17 @@ const styleForTag = (
 export const applyEmailTheme = (
   html: string,
   options: EmailDesignConfiguration['theme_options'],
+  replaceDefaults = false,
 ): string =>
   html.replace(
     /<(body|table|td|h[1-3]|p|a|hr)\b([^>]*)>/gi,
     (tagHtml, tag, attrs) => {
-      const style = styleForTag(String(tag).toLowerCase(), attrs, options);
+      const style = styleForTag(
+        String(tag).toLowerCase(),
+        attrs,
+        options,
+        replaceDefaults,
+      );
       if (!style) {
         return tagHtml;
       }
@@ -230,10 +262,18 @@ export const applyEmailTheme = (
     },
   );
 
-export const composeEmailTemplate = (
+export const composeEmailTemplate = async (
   template: EmailTemplateSource,
   design: EmailDesignConfiguration,
-): EmailTemplateSource => {
+): Promise<EmailTemplateSource> => {
+  if (template.apply_global_design) {
+    const documentHtml = await composeEmailDocument(template, design);
+
+    if (documentHtml) {
+      return { ...template, html_template: documentHtml };
+    }
+  }
+
   const sectionOptions = template.section_options;
   const sharedHeader = resolveSharedEmailSectionHtml(design.header_content);
   const sharedFooter = resolveSharedEmailSectionHtml(design.footer_content);
@@ -257,7 +297,11 @@ export const composeEmailTemplate = (
   return {
     ...template,
     html_template: template.apply_global_design
-      ? applyEmailTheme(withSections, design.theme_options)
+      ? applyEmailTheme(
+          withSections,
+          design.theme_options,
+          template.is_default_html,
+        )
       : withSections,
   };
 };

@@ -1,5 +1,4 @@
 import { Tooltip, TooltipProvider } from '@medusajs/ui';
-import { EmailNode } from '@react-email/editor/core';
 import type { RawCommands } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import {
@@ -7,16 +6,25 @@ import {
   ReactNodeViewRenderer,
   type ReactNodeViewProps,
 } from '@tiptap/react';
-import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 
 import type { EmailTemplateVariable } from '../../lib/types';
 import { FORMAT_LABELS, variablesAt } from '../../lib/variables';
 import { formatDate, formatMoney } from '../../../lib/rendering/format-value';
 import {
+  UNSET_VARIABLE_LABEL,
+  VariableEmailNode,
+  styleFromCss,
+} from '../../../lib/rendering/email-editor-nodes';
+import {
   isVariableFormat,
-  toLiquidExpression,
   type VariableFormat,
 } from '../../../lib/rendering/variable-format';
+
+export {
+  UNSET_VARIABLE_LABEL,
+  styleFromCss,
+} from '../../../lib/rendering/email-editor-nodes';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -26,67 +34,8 @@ declare module '@tiptap/core' {
   }
 }
 
-export const UNSET_VARIABLE_LABEL = 'Choose a variable';
-
 type VariableNodeOptions = {
   variables: EmailTemplateVariable[];
-};
-
-/**
- * Parses a pill's inline CSS (written by the Inspector's Typography section
- * as `a-b: c; …`) into a React style object. The library's own parser is
- * internal.
- */
-export const styleFromCss = (css: unknown): CSSProperties => {
-  if (typeof css !== 'string' || !css.trim()) {
-    return {};
-  }
-
-  return Object.fromEntries(
-    css
-      .split(';')
-      .map((declaration) => {
-        const index = declaration.indexOf(':');
-
-        return index < 0
-          ? null
-          : [
-              declaration
-                .slice(0, index)
-                .trim()
-                .replace(/-([a-z])/g, (_, letter: string) =>
-                  letter.toUpperCase(),
-                ),
-              declaration.slice(index + 1).trim(),
-            ];
-      })
-      .filter((entry): entry is [string, string] =>
-        Boolean(entry?.[0] && entry[1]),
-      ),
-  );
-};
-
-/**
- * Builds the Liquid expression for a pill.
- *
- * No key yields `''` (a new pill has none yet, and throwing here would crash
- * the canvas). A malformed key still throws: it can only come from
- * hand-edited JSON, and failing beats sending broken Liquid.
- */
-const expressionFor = (attrs: Record<string, unknown> | undefined): string => {
-  const key = typeof attrs?.key === 'string' ? attrs.key.trim() : '';
-
-  if (!key) {
-    return '';
-  }
-
-  const format = isVariableFormat(attrs?.format) ? attrs.format : 'text';
-  const currencySource =
-    typeof attrs?.currencySource === 'string'
-      ? attrs.currencySource
-      : undefined;
-
-  return toLiquidExpression(key, format, { currencySource });
 };
 
 /*
@@ -266,53 +215,9 @@ const VariablePill = ({
   );
 };
 
-export const VariableNode = EmailNode.create<VariableNodeOptions>({
-  name: 'variable',
-  group: 'inline',
-  inline: true,
-  atom: true,
-  selectable: true,
-
+export const VariableNode = VariableEmailNode.extend<VariableNodeOptions>({
   addOptions() {
     return { variables: [] };
-  },
-
-  addAttributes() {
-    return {
-      key: {
-        default: null,
-        parseHTML: (element: HTMLElement) =>
-          element.getAttribute('data-variable'),
-        renderHTML: (attributes: Record<string, unknown>) => ({
-          'data-variable': attributes.key,
-        }),
-      },
-      format: {
-        // Keeps documents saved before formats existed rendering as before.
-        default: 'text' satisfies VariableFormat,
-        parseHTML: (element: HTMLElement) =>
-          element.getAttribute('data-format') ?? 'text',
-        renderHTML: (attributes: Record<string, unknown>) => ({
-          'data-format': attributes.format,
-        }),
-      },
-      currencySource: {
-        default: null,
-        parseHTML: (element: HTMLElement) =>
-          element.getAttribute('data-currency-source'),
-        renderHTML: (attributes: Record<string, unknown>) =>
-          attributes.currencySource
-            ? { 'data-currency-source': attributes.currencySource }
-            : {},
-      },
-      style: {
-        default: '',
-        parseHTML: (element: HTMLElement) =>
-          element.getAttribute('style') ?? '',
-        renderHTML: (attributes: Record<string, unknown>) =>
-          attributes.style ? { style: attributes.style } : {},
-      },
-    };
   },
 
   /**
@@ -352,36 +257,5 @@ export const VariableNode = EmailNode.create<VariableNodeOptions>({
 
   addNodeView() {
     return ReactNodeViewRenderer(VariablePill);
-  },
-
-  parseHTML() {
-    return [{ tag: 'span[data-variable]' }];
-  },
-
-  renderHTML({ node, HTMLAttributes }) {
-    return [
-      'span',
-      { ...HTMLAttributes, class: 'email-template-variable' },
-      expressionFor(node.attrs) || UNSET_VARIABLE_LABEL,
-    ];
-  },
-
-  renderText({ node }) {
-    return expressionFor(node.attrs);
-  },
-
-  /**
-   * The expression, wrapped in a styled `<span>` if the pill has typography.
-   * React's quotes go around the style attribute, never into the Liquid.
-   */
-  renderToReactEmail({ node }) {
-    const expression = expressionFor(node.attrs);
-    const style = styleFromCss(node.attrs?.style);
-
-    return expression && Object.keys(style).length ? (
-      <span style={style}>{expression}</span>
-    ) : (
-      expression
-    );
   },
 });

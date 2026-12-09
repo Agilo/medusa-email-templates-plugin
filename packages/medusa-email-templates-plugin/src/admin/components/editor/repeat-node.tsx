@@ -1,4 +1,3 @@
-import { EmailNode } from '@react-email/editor/core';
 import type { JSONContent, RawCommands } from '@tiptap/core';
 import {
   NodeViewContent,
@@ -8,11 +7,7 @@ import {
 } from '@tiptap/react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 
-import {
-  REPEAT_ATTRIBUTE,
-  REPEAT_BODY_ATTRIBUTE,
-} from '../../../lib/events/built-in/default-templates/repeat';
-import { toLiquidLoop } from '../../../lib/rendering/variable-format';
+import { RepeatEmailNode } from '../../../lib/rendering/email-editor-nodes';
 import type { EmailTemplateVariable } from '../../lib/types';
 import { listVariables } from '../../lib/variables';
 
@@ -97,28 +92,9 @@ const RepeatFrame = ({
   );
 };
 
-export const RepeatNode = EmailNode.create<RepeatNodeOptions>({
-  name: 'repeat',
-  group: 'block',
-  content: 'block+',
-  isolating: true,
-  defining: true,
-
+export const RepeatNode = RepeatEmailNode.extend<RepeatNodeOptions>({
   addOptions() {
     return { variables: [] };
-  },
-
-  addAttributes() {
-    return {
-      source: {
-        default: null,
-        parseHTML: (element: HTMLElement) =>
-          element.getAttribute(REPEAT_ATTRIBUTE),
-        renderHTML: (attributes: Record<string, unknown>) => ({
-          [REPEAT_ATTRIBUTE]: attributes.source,
-        }),
-      },
-    };
   },
 
   addCommands() {
@@ -145,46 +121,5 @@ export const RepeatNode = EmailNode.create<RepeatNodeOptions>({
 
   addNodeView() {
     return ReactNodeViewRenderer(RepeatFrame);
-  },
-
-  parseHTML() {
-    return [
-      {
-        tag: `div[${REPEAT_ATTRIBUTE}]`,
-        // Beats the library's `div` rule, which would leave the loop tags as text.
-        priority: 1000,
-        // Read only the body, skipping the loop tags around it. Falls back to
-        // the element for HTML without a body (e.g. hand-written).
-        contentElement: (element: HTMLElement) =>
-          element.querySelector<HTMLElement>(
-            `:scope > [${REPEAT_BODY_ATTRIBUTE}]`,
-          ) ?? element,
-      },
-    ];
-  },
-
-  renderHTML({ HTMLAttributes }) {
-    return ['div', HTMLAttributes, ['div', { [REPEAT_BODY_ATTRIBUTE]: '' }, 0]];
-  },
-
-  renderToReactEmail({ node, children }) {
-    const source =
-      typeof node.attrs?.source === 'string' ? node.attrs.source.trim() : '';
-
-    if (!source) {
-      return <>{children}</>;
-    }
-
-    const { open, close } = toLiquidLoop(source);
-    const outer = { [REPEAT_ATTRIBUTE]: source };
-    const body = { [REPEAT_BODY_ATTRIBUTE]: '' };
-
-    return (
-      <div {...outer}>
-        {open}
-        <div {...body}>{children}</div>
-        {close}
-      </div>
-    );
   },
 });

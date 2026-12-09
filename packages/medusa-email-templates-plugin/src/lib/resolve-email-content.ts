@@ -4,12 +4,9 @@ import type EmailTemplatesModuleService from '../modules/email-templates/service
 import { hasSubject, isRenderedContent } from './content';
 import { invalidDataError } from './errors';
 import { getEmailEventDefinitionByTemplateKey } from './events';
-import { composeEmailTemplate } from './compose-email-template';
 import { resolveEmailDesignConfiguration } from './email-design-configuration';
-import {
-  renderEmailTemplate,
-  type RenderedEmailContent,
-} from './rendering/render-template';
+import { renderComposedEmailTemplate } from './rendering/render-composed-email-template';
+import type { RenderedEmailContent } from './rendering/render-template';
 import { findEnabledEmailTemplate } from './templates';
 
 export type ResolvedContent = {
@@ -67,11 +64,9 @@ export const resolveEmailContent = async (
     configuration_key: 'default',
   });
 
-  return renderEmailTemplate(
-    composeEmailTemplate(
-      template,
-      resolveEmailDesignConfiguration(storedDesign),
-    ),
+  return renderComposedEmailTemplate(
+    template,
+    resolveEmailDesignConfiguration(storedDesign),
     notification.data,
   );
 };
