@@ -7,12 +7,14 @@ import {
 import { composeEmailDocument } from './rendering/compose-email-document';
 import type { EmailTemplateSource } from './rendering/render-template';
 
-const styleForTag = (
-  tag: string,
-  attributes: string,
-  options: EmailDesignConfiguration['theme_options'],
-  replaceDefaults: boolean,
-): string | null => {
+/**
+ * Which layout cell a `<td>` is. Only these two cells take global styles:
+ * restyling every cell would paint the page colour over the card and pad
+ * every row and column with the card padding.
+ */
+type LayoutCell = 'page' | 'card' | null;
+
+const parseStyle = (attributes: string): Map<string, string> => {
   const styleMatch = attributes.match(/\bstyle\s*=\s*(["'])(.*?)\1/i);
   const declarations = new Map<string, string>();
 
@@ -26,6 +28,42 @@ const styleForTag = (
     }
   }
 
+  return declarations;
+};
+
+const isCardTable = (
+  tag: string,
+  attributes: string,
+  declarations: Map<string, string>,
+): boolean =>
+  /\bdata-card(?:\s|=|>)/i.test(attributes) ||
+  (tag === 'table' &&
+    /\balign=["']center["']/i.test(attributes) &&
+    declarations.get('max-width') === `${EMAIL_DESIGN.cardWidth}px`);
+
+/** The bottom value of a 1–4 value `margin`/`padding` shorthand. */
+const shorthandBottom = (value: string): string | undefined => {
+  const parts = value.trim().split(/\s+/);
+
+  return parts.length >= 3 ? parts[2] : parts[0];
+};
+
+const isSameLength = (a: string, b: string): boolean => {
+  const normalize = (value: string) =>
+    value.trim().toLowerCase().replace(/^0px$/, '0');
+
+  return normalize(a) === normalize(b);
+};
+
+const styleForTag = (
+  tag: string,
+  attributes: string,
+  options: EmailDesignConfiguration['theme_options'],
+  replaceDefaults: boolean,
+  cell: LayoutCell = null,
+): string | null => {
+  const declarations = parseStyle(attributes);
+
   const setDefault = (
     property: string,
     original: string,
@@ -33,22 +71,34 @@ const styleForTag = (
     shorthand?: string,
   ) => {
     const current = declarations.get(property);
-    const hasExplicitShorthand = shorthand && declarations.has(shorthand);
+    const shorthandValue = shorthand ? declarations.get(shorthand) : undefined;
 
-    if (
-      current === undefined
-        ? !hasExplicitShorthand || replaceDefaults
-        : replaceDefaults && current.toLowerCase() === original.toLowerCase()
-    ) {
+    if (current === undefined) {
+      // An explicit shorthand is the author's spacing: replace it only when
+      // it still carries the built-in default.
+      const bottom =
+        shorthandValue === undefined
+          ? undefined
+          : shorthandBottom(shorthandValue);
+
+      if (
+        shorthandValue === undefined ||
+        (replaceDefaults &&
+          bottom !== undefined &&
+          isSameLength(bottom, original))
+      ) {
+        declarations.set(property, value);
+      }
+
+      return;
+    }
+
+    if (replaceDefaults && current.toLowerCase() === original.toLowerCase()) {
       declarations.set(property, value);
     }
   };
 
-  const isCard =
-    /\bdata-card(?:\s|=|>)/i.test(attributes) ||
-    (tag === 'table' &&
-      /\balign=["']center["']/i.test(attributes) &&
-      declarations.get('max-width') === `${EMAIL_DESIGN.cardWidth}px`);
+  const isCard = isCardTable(tag, attributes, declarations);
   const isButton = /data-id=["']react-email-button["']/i.test(attributes);
 
   if (tag === 'body') {
@@ -76,12 +126,15 @@ const styleForTag = (
     );
   }
 
-  if (tag === 'td') {
+  if (tag === 'td' && cell === 'page') {
     setDefault(
       'background-color',
       EMAIL_DESIGN.pageBackground,
       options.pageBackground,
     );
+  }
+
+  if (tag === 'td' && cell === 'card') {
     setDefault(
       'padding',
       `${EMAIL_DESIGN.cardPadding}px`,
@@ -237,16 +290,28 @@ export const applyEmailTheme = (
   html: string,
   options: EmailDesignConfiguration['theme_options'],
   replaceDefaults = false,
-): string =>
-  html.replace(
+): string => {
+  // The first cell after the page or card table is that table's layout cell.
+  let pendingCell: LayoutCell = null;
+
+  return html.replace(
     /<(body|table|td|h[1-3]|p|a|hr)\b([^>]*)>/gi,
-    (tagHtml, tag, attrs) => {
-      const style = styleForTag(
-        String(tag).toLowerCase(),
-        attrs,
-        options,
-        replaceDefaults,
-      );
+    (tagHtml, tag: string, attrs: string) => {
+      const tagName = tag.toLowerCase();
+      let cell: LayoutCell = null;
+
+      if (tagName === 'table') {
+        if (/\bdata-page(?:\s|=|>|$)/i.test(attrs)) {
+          pendingCell = 'page';
+        } else if (isCardTable(tagName, attrs, parseStyle(attrs))) {
+          pendingCell = 'card';
+        }
+      } else if (tagName === 'td') {
+        cell = pendingCell;
+        pendingCell = null;
+      }
+
+      const style = styleForTag(tagName, attrs, options, replaceDefaults, cell);
       if (!style) {
         return tagHtml;
       }
@@ -261,6 +326,7 @@ export const applyEmailTheme = (
       return tagHtml.replace(/>$/, ` style="${style}">`);
     },
   );
+};
 
 export const composeEmailTemplate = async (
   template: EmailTemplateSource,

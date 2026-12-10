@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { composeEmailTemplate } from '../compose-email-template';
 import { resolveEmailDesignConfiguration } from '../email-design-configuration';
+import { getEmailEventDefinitionByTemplateKey } from '../events';
 import type { EmailTemplateSource } from '../rendering/render-template';
 import { renderEmailTemplate } from '../rendering/render-template';
 import type { EmailTemplateSectionOptions } from '../templates';
@@ -187,6 +188,50 @@ describe('composeEmailTemplate', () => {
     expect(compiled).toContain('max-width:640px');
     expect(compiled).toContain('padding:32px');
     expect(compiled).toContain('color:#ff0000;font-size:20px');
+  });
+
+  it('styles only the page and card cells of the default layout', async () => {
+    const definition = getEmailEventDefinitionByTemplateKey('order-placed');
+    const compiled =
+      (
+        await composeEmailTemplate(
+          source(
+            {
+              ...defaultSections,
+              header_mode: 'hidden',
+              footer_mode: 'hidden',
+            },
+            {
+              template_key: 'order-placed',
+              html_template: definition?.defaultTemplate.html,
+            },
+          ),
+          resolveEmailDesignConfiguration({
+            theme_options: {
+              pageBackground: '#ffffff',
+              cardBackground: '#ff0000',
+              cardPadding: 32,
+            },
+          }),
+        )
+      ).html_template ?? '';
+    const cells = [...compiled.matchAll(/<td\b[^>]*>/gi)].map(([cell]) => cell);
+    const [pageCell, cardCell, ...contentCells] = cells;
+
+    expect(compiled).toMatch(
+      /<table data-card=""[^>]*background-color:#ff0000/,
+    );
+    expect(pageCell).toContain('background-color:#ffffff');
+    expect(pageCell).not.toContain('padding');
+    expect(cardCell).toContain('padding:32px');
+    expect(cardCell).not.toContain('background-color');
+    expect(contentCells.length).toBeGreaterThan(0);
+    for (const cell of contentCells) {
+      expect(cell).not.toContain('background-color');
+      expect(cell).not.toContain('padding:32px');
+    }
+    expect(compiled).toContain('padding-top:8px;padding-bottom:8px');
+    expect(compiled).not.toMatch(/<p style="margin:0;[^"]*margin-bottom/);
   });
 
   it('preserves explicit legacy styles and adds missing inherited styles', async () => {
