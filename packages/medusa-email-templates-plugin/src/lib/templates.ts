@@ -81,6 +81,8 @@ export type EmailTemplateListItem = {
   enabled: boolean;
   subject_template: string;
   is_customized: boolean;
+  header_mode: EmailTemplateSectionMode;
+  footer_mode: EmailTemplateSectionMode;
   updated_at: Date | string | null;
   warnings: string[];
 };
@@ -245,24 +247,31 @@ const toListItem = (
   definition: EmailEventDefinition<never>,
   row: EmailTemplateRecord | undefined,
   container: MedusaContainer,
-): EmailTemplateListItem => ({
-  id: row?.id ?? null,
-  template_key: definition.templateKey,
-  event: definition.event,
-  label: definition.label,
-  description: definition.description,
-  enabled: Boolean(row?.enabled),
-  subject_template: row?.subject_template ?? definition.defaultTemplate.subject,
-  is_customized: isCustomized(definition, row),
-  updated_at: row?.updated_at ?? null,
-  warnings: [
-    ...(definition.getWarnings?.(container) ?? []),
-    ...subjectWarnings(
-      definition,
+): EmailTemplateListItem => {
+  const sections = resolveEmailTemplateSectionOptions(row ?? null);
+
+  return {
+    id: row?.id ?? null,
+    template_key: definition.templateKey,
+    event: definition.event,
+    label: definition.label,
+    description: definition.description,
+    enabled: Boolean(row?.enabled),
+    subject_template:
       row?.subject_template ?? definition.defaultTemplate.subject,
-    ),
-  ],
-});
+    is_customized: isCustomized(definition, row),
+    header_mode: sections.header_mode,
+    footer_mode: sections.footer_mode,
+    updated_at: row?.updated_at ?? null,
+    warnings: [
+      ...(definition.getWarnings?.(container) ?? []),
+      ...subjectWarnings(
+        definition,
+        row?.subject_template ?? definition.defaultTemplate.subject,
+      ),
+    ],
+  };
+};
 
 export const listEmailTemplates = async (
   service: EmailTemplatesModuleService,

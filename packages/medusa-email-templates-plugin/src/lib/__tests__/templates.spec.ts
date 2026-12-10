@@ -133,6 +133,27 @@ describe('buildEmailTemplateDetail', () => {
       footer_mode: 'shared',
     });
   });
+
+  it('lists the resolved header and footer modes, for usage counts', () => {
+    expect(detail(null)).toMatchObject({
+      header_mode: 'shared',
+      footer_mode: 'shared',
+    });
+    expect(detail({})).toMatchObject({
+      header_mode: 'hidden',
+      footer_mode: 'hidden',
+    });
+    expect(
+      detail({
+        section_options: {
+          header_mode: 'custom',
+          footer_mode: 'shared',
+          header_content: null,
+          footer_content: null,
+        },
+      }),
+    ).toMatchObject({ header_mode: 'custom', footer_mode: 'shared' });
+  });
 });
 
 describe('subject variable warnings', () => {
