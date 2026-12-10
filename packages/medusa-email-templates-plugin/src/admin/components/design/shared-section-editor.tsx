@@ -21,11 +21,7 @@ import {
 import { getApiErrorMessage } from '../../lib/api-error';
 import type { EmailTemplateDetail } from '../../lib/types';
 import { resolveSharedEmailSectionHtml } from '../../../lib/shared-email-sections';
-import { applyEmailDesignToPreview } from './preview';
-import {
-  applySharedSectionToPreview,
-  extractSharedSectionHtml,
-} from './shared-section-preview';
+import { extractSharedSectionHtml } from './shared-section-preview';
 import type { SharedEmailSection } from '../../../lib/shared-email-sections';
 
 type EditorHandle =
@@ -112,9 +108,6 @@ const getEditorDocument = (content: Record<string, unknown> | null) => {
   return content;
 };
 
-const getStoredHtml = (content: Record<string, unknown> | null) =>
-  resolveSharedEmailSectionHtml(content);
-
 const defaultHtml = (section: SharedEmailSection) =>
   section === 'header'
     ? '<!doctype html><html><body><p>{{ store.name }}</p></body></html>'
@@ -146,7 +139,6 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
   const navigate = useNavigate();
   const design = useEmailDesignConfiguration();
   const save = useSaveEmailDesignConfiguration();
-  const preview = useEmailDesignPreview('order-placed');
   const editorRef = useRef<EditorHandle>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [patternContent, setPatternContent] = useState<Record<
@@ -154,12 +146,25 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
     unknown
   > | null>(null);
   const [pattern, setPattern] = useState('');
-  const [liveSectionHtml, setLiveSectionHtml] = useState('');
+  const [liveSectionContent, setLiveSectionContent] = useState<Record<
+    string,
+    unknown
+  > | null>(null);
 
   const currentContent =
     section === 'header'
       ? (design.data?.configuration.header_content ?? null)
       : (design.data?.configuration.footer_content ?? null);
+  const preview = useEmailDesignPreview(
+    'order-placed',
+    design.data
+      ? {
+          theme_options: design.data.configuration.theme_options,
+          [section === 'header' ? 'header_content' : 'footer_content']:
+            liveSectionContent ?? currentContent,
+        }
+      : undefined,
+  );
   const initialDocument = getEditorDocument(currentContent);
   const editorTemplate = useMemo(
     () => buildEditorTemplate(section, patternContent ?? initialDocument),
@@ -169,7 +174,10 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
   const onDirty = () => {
     setIsDirty(true);
     void editorRef.current?.getBody().then((body) => {
-      setLiveSectionHtml(extractSharedSectionHtml(body.html_template));
+      setLiveSectionContent({
+        editor_content: body.editor_content,
+        html: extractSharedSectionHtml(body.html_template),
+      });
     });
   };
 
@@ -177,9 +185,10 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
     setPattern(value);
     const document = makeDocument(section, value);
     setPatternContent(document);
-    setLiveSectionHtml(
-      resolveSharedEmailSectionHtml({ editor_content: document }),
-    );
+    setLiveSectionContent({
+      editor_content: document,
+      html: resolveSharedEmailSectionHtml({ editor_content: document }),
+    });
     setIsDirty(true);
   };
 
@@ -201,12 +210,8 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
           : { footer_content: sectionContent };
 
       save.mutate(payload, {
-        onSuccess: (result) => {
-          setLiveSectionHtml(
-            section === 'header'
-              ? getStoredHtml(result.configuration.header_content)
-              : getStoredHtml(result.configuration.footer_content),
-          );
+        onSuccess: () => {
+          setLiveSectionContent(null);
           setIsDirty(false);
           toast.success(`${section === 'header' ? 'Header' : 'Footer'} saved`);
         },
@@ -235,18 +240,7 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
 
   const header = section === 'header';
   const title = header ? 'Shared header' : 'Shared footer';
-  const savedSectionHtml = getStoredHtml(currentContent);
-  const visibleSectionHtml = liveSectionHtml || savedSectionHtml;
-  const previewHtml = preview.data?.preview.html
-    ? applyEmailDesignToPreview(
-        applySharedSectionToPreview(
-          preview.data.preview.html,
-          section,
-          visibleSectionHtml,
-        ),
-        design.data.configuration.theme_options,
-      )
-    : '';
+  const previewHtml = preview.data?.preview.html ?? '';
 
   return (
     <div className="flex flex-col gap-y-3">

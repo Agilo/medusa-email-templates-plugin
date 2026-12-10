@@ -15,6 +15,7 @@ export const POST = async (
       template_key: req.params.id,
       data: req.validatedBody?.data,
       draft: req.validatedBody?.draft,
+      design_configuration: req.validatedBody?.design_configuration,
     },
   });
 

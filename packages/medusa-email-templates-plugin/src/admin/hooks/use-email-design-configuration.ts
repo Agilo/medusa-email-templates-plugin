@@ -57,13 +57,21 @@ export const useResetEmailDesignConfiguration = () => {
   });
 };
 
-export const useEmailDesignPreview = (templateKey: string) =>
+export const useEmailDesignPreview = (
+  templateKey: string,
+  designConfiguration?: SaveEmailDesignConfigurationPayload,
+) =>
   useQuery({
-    queryKey: ['email', 'design', 'preview', templateKey],
+    queryKey: ['email', 'design', 'preview', templateKey, designConfiguration],
     queryFn: () =>
       sdk.client.fetch<{ preview: EmailTemplatePreview }>(
         `/admin/email/templates/${encodeURIComponent(templateKey)}/preview`,
-        { method: 'POST', body: {} },
+        {
+          method: 'POST',
+          body: designConfiguration
+            ? { design_configuration: designConfiguration }
+            : {},
+        },
       ),
     enabled: Boolean(templateKey),
   });

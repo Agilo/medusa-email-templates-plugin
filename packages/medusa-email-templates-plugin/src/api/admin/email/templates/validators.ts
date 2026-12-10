@@ -1,4 +1,5 @@
 import { z } from '@medusajs/framework/zod';
+import { PostEmailDesignConfigurationSchema } from '../design/validators';
 
 // Email subject lines are limited to 998 bytes by RFC 5322.
 const MAX_SUBJECT = 998;
@@ -38,6 +39,7 @@ const draftSchema = z.strictObject({
 export const PostEmailTemplatePreviewSchema = z.strictObject({
   data: z.record(z.string(), z.unknown()).optional(),
   draft: draftSchema.optional(),
+  design_configuration: PostEmailDesignConfigurationSchema.optional(),
 });
 
 export type PostEmailTemplatePreviewBody = z.infer<

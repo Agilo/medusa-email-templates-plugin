@@ -25,7 +25,6 @@ import type {
   EmailDesignPreset,
   EmailDesignThemeOptions,
 } from '../../lib/types';
-import { applyEmailDesignToPreview } from './preview';
 
 type ColorFieldProps = {
   id: string;
@@ -239,17 +238,8 @@ const DesignSection = () => {
       ) ?? null,
     [design.data?.presets, draft?.active_preset],
   );
-  const preview = useEmailDesignPreview(previewTemplate);
-  const previewHtml = useMemo(() => {
-    if (!preview.data?.preview.html || !draft) {
-      return '';
-    }
-
-    return applyEmailDesignToPreview(
-      preview.data.preview.html,
-      draft.theme_options,
-    );
-  }, [draft, preview.data?.preview.html]);
+  const preview = useEmailDesignPreview(previewTemplate, draft ?? undefined);
+  const previewHtml = preview.data?.preview.html ?? '';
 
   if (design.isError) {
     return (
