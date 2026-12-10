@@ -100,6 +100,14 @@ export const columns = (cells: ColumnCell[]): string =>
 export const NO_THEME_SPACING = 'padding-top:0;padding-bottom:0';
 
 /**
+ * Gaps of the default templates. Between paragraphs, the paragraph spacing;
+ * around blocks (heading, table, button, footer), the section spacing. The
+ * global design recognises both and swaps in its own values.
+ */
+export const PARAGRAPH_GAP = `${EMAIL_DESIGN.paragraphSpacing}px`;
+export const SECTION_GAP = `${EMAIL_DESIGN.sectionSpacing}px`;
+
+/**
  * Wraps body content in the card.
  *
  * The card is a table because Outlook ignores `max-width` on block elements.
@@ -120,9 +128,9 @@ export const layout = (
               <tbody>
                 <tr>
                   <td style="padding:${EMAIL_DESIGN.cardPadding}px">
-                    <h1 style="margin:0 0 16px;${NO_THEME_SPACING};font-size:${EMAIL_DESIGN.headingFontSize}px;font-weight:${EMAIL_DESIGN.headingFontWeight};line-height:${EMAIL_DESIGN.lineHeight}">${heading}</h1>
+                    <h1 style="margin:0 0 ${SECTION_GAP};${NO_THEME_SPACING};font-size:${EMAIL_DESIGN.headingFontSize}px;font-weight:${EMAIL_DESIGN.headingFontWeight};line-height:${EMAIL_DESIGN.lineHeight}">${heading}</h1>
                     ${body}
-                    <p style="margin:24px 0 0;${NO_THEME_SPACING};color:${EMAIL_DESIGN.mutedColor};font-size:12px">{{ store.name }}</p>
+                    <p style="margin:${SECTION_GAP} 0 0;${NO_THEME_SPACING};color:${EMAIL_DESIGN.mutedColor};font-size:12px">{{ store.name }}</p>
                   </td>
                 </tr>
               </tbody>

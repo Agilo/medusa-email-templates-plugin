@@ -1,5 +1,12 @@
 import type { EmailEventDefaultTemplate } from '../../types';
-import { columns, EMAIL_DESIGN, layout, NO_THEME_SPACING } from './design';
+import {
+  columns,
+  EMAIL_DESIGN,
+  layout,
+  NO_THEME_SPACING,
+  PARAGRAPH_GAP,
+  SECTION_GAP,
+} from './design';
 import { repeat } from './repeat';
 
 /*
@@ -22,7 +29,7 @@ export const ORDER_ITEM_ROW = columns([
   },
 ]);
 
-const TOTALS_FIRST = 'padding-top:24px;padding-bottom:2px';
+const TOTALS_FIRST = `padding-top:${SECTION_GAP};padding-bottom:2px`;
 const TOTALS_LINE = 'padding-top:2px;padding-bottom:2px';
 const TOTALS_GRAND =
   'padding-top:8px;padding-bottom:2px;border-top:1px solid #e5e7eb';
@@ -67,8 +74,8 @@ export const orderPlacedDefaultTemplate: EmailEventDefaultTemplate = {
   subject: 'Your {{ store.name }} order #{{ order.display_id }}',
   html: layout(
     'Thanks for your order',
-    `<p style="margin:0 0 8px;${NO_THEME_SPACING}">Hi {{ order.customer_name }},</p>
-            <p style="margin:0 0 24px;${NO_THEME_SPACING}">We received your order #{{ order.display_id }} and are getting it ready.</p>
+    `<p style="margin:0 0 ${PARAGRAPH_GAP};${NO_THEME_SPACING}">Hi {{ order.customer_name }},</p>
+            <p style="margin:0 0 ${SECTION_GAP};${NO_THEME_SPACING}">We received your order #{{ order.display_id }} and are getting it ready.</p>
             ${repeat('order.items', ORDER_ITEM_ROW)}
             ${ORDER_TOTALS}`,
   ),

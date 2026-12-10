@@ -234,6 +234,121 @@ describe('composeEmailTemplate', () => {
     expect(compiled).not.toMatch(/<p style="margin:0;[^"]*margin-bottom/);
   });
 
+  describe('row rules of the default layout', () => {
+    const compileOrder = async (
+      themeOptions: Record<string, unknown>,
+      isDefaultHtml = true,
+    ) =>
+      (
+        await composeEmailTemplate(
+          source(
+            {
+              ...defaultSections,
+              header_mode: 'hidden',
+              footer_mode: 'hidden',
+            },
+            {
+              template_key: 'order-placed',
+              html_template:
+                getEmailEventDefinitionByTemplateKey('order-placed')
+                  ?.defaultTemplate.html,
+              is_default_html: isDefaultHtml,
+            },
+          ),
+          resolveEmailDesignConfiguration({ theme_options: themeOptions }),
+        )
+      ).html_template ?? '';
+
+    // Row rules are cell borders; the card's own border uses Borders.
+    const cellBorders = (html: string) =>
+      [
+        ...html.matchAll(
+          /<td\b[^>]*style="[^"]*border-(?:top|bottom):([^;"]+)/gi,
+        ),
+      ].map(([, rule]) => rule);
+
+    it('follow the divider style, color and thickness', async () => {
+      const compiled = await compileOrder({
+        dividerStyle: 'dashed',
+        dividerColor: '#ff0000',
+        dividerThickness: 2,
+      });
+
+      expect(compiled).toContain('border-bottom:2px dashed #ff0000');
+      expect(compiled).toContain('border-top:2px dashed #ff0000');
+      expect(new Set(cellBorders(compiled))).toEqual(
+        new Set(['2px dashed #ff0000']),
+      );
+    });
+
+    it('disappear when dividers are hidden', async () => {
+      const compiled = await compileOrder({ dividerStyle: 'none' });
+
+      expect(compiled).toContain('border-bottom:0');
+      expect(new Set(cellBorders(compiled))).toEqual(new Set(['0']));
+    });
+
+    it('follow section and paragraph spacing', async () => {
+      const compiled = await compileOrder({
+        sectionSpacing: 40,
+        paragraphSpacing: 20,
+      });
+      const tag = (text: string) =>
+        compiled.match(new RegExp(`<(?:h1|p)\\b[^>]*>${text}`))?.[0] ?? '';
+
+      expect(tag('Thanks for your order')).toContain('margin-bottom:40px');
+      expect(tag('Hi ')).toContain('margin-bottom:20px');
+      expect(tag('We received')).toContain('margin-bottom:40px');
+      expect(tag('\\{\\{ store.name \\}\\}')).toContain('margin-top:40px');
+      expect(compiled).toMatch(
+        /<td style="padding-top:40px;padding-bottom:2px">/,
+      );
+      // Rows and table cells keep their own tight spacing.
+      expect(compiled).toContain('padding-top:8px;padding-bottom:8px');
+      expect(compiled).not.toMatch(/<p style="margin:0;[^"]*margin-bottom/);
+    });
+
+    it('space the button block with section spacing too', async () => {
+      const compiled =
+        (
+          await composeEmailTemplate(
+            source(
+              {
+                ...defaultSections,
+                header_mode: 'hidden',
+                footer_mode: 'hidden',
+              },
+              {
+                template_key: 'password-reset-customer',
+                html_template: getEmailEventDefinitionByTemplateKey(
+                  'password-reset-customer',
+                )?.defaultTemplate.html,
+              },
+            ),
+            resolveEmailDesignConfiguration({
+              theme_options: { sectionSpacing: 40 },
+            }),
+          )
+        ).html_template ?? '';
+
+      expect(compiled).toMatch(
+        /<div style="margin:0 0 24px;margin-bottom:40px">/,
+      );
+      expect(compiled).toMatch(
+        /<p style="margin:0 0 24px;[^"]*margin-bottom:40px[^"]*">We received/,
+      );
+    });
+
+    it('stay as written in customized HTML', async () => {
+      const compiled = await compileOrder(
+        { dividerStyle: 'dashed', dividerColor: '#ff0000' },
+        false,
+      );
+
+      expect(compiled).toContain('border-bottom:1px solid #e5e7eb');
+    });
+  });
+
   it('preserves explicit legacy styles and adds missing inherited styles', async () => {
     const customHtml =
       '<html><body style="background-color:#f6f6f6"><p style="color:#111827">Explicit</p><p>Inherited</p></body></html>';

@@ -1,4 +1,7 @@
-import { EMAIL_DESIGN } from './events/built-in/default-templates/design';
+import {
+  EMAIL_DESIGN,
+  SECTION_GAP,
+} from './events/built-in/default-templates/design';
 import type { EmailDesignConfiguration } from './email-design-configuration';
 import {
   applySharedEmailSections,
@@ -55,6 +58,23 @@ const isSameLength = (a: string, b: string): boolean => {
   return normalize(a) === normalize(b);
 };
 
+/** The top value of a 1–4 value `margin`/`padding` shorthand. */
+const shorthandTop = (value: string): string | undefined =>
+  value.trim().split(/\s+/)[0];
+
+const DEFAULT_DIVIDER = `${EMAIL_DESIGN.dividerThickness}px ${EMAIL_DESIGN.dividerStyle} ${EMAIL_DESIGN.dividerColor}`;
+
+const isDefaultDivider = (value: string): boolean =>
+  value.trim().replace(/\s+/g, ' ').toLowerCase() ===
+  DEFAULT_DIVIDER.toLowerCase();
+
+const dividerRule = (
+  options: EmailDesignConfiguration['theme_options'],
+): string =>
+  options.dividerStyle === 'none'
+    ? '0'
+    : `${options.dividerThickness}px ${options.dividerStyle} ${options.dividerColor}`;
+
 const styleForTag = (
   tag: string,
   attributes: string,
@@ -97,6 +117,38 @@ const styleForTag = (
       declarations.set(property, value);
     }
   };
+
+  /**
+   * In default templates, swap a gap that still equals the default section
+   * spacing for the chosen one. Returns whether it did.
+   */
+  const replaceSectionGap = (
+    property: string,
+    shorthand: string,
+    side: (value: string) => string | undefined,
+  ): boolean => {
+    if (!replaceDefaults) {
+      return false;
+    }
+
+    const current = declarations.get(property);
+    const shorthandValue = declarations.get(shorthand);
+    const gap =
+      current ??
+      (shorthandValue === undefined ? undefined : side(shorthandValue));
+
+    if (gap === undefined || !isSameLength(gap, SECTION_GAP)) {
+      return false;
+    }
+
+    declarations.set(property, `${options.sectionSpacing}px`);
+    return true;
+  };
+
+  const serialize = () =>
+    [...declarations]
+      .map(([property, value]) => `${property}:${value}`)
+      .join(';');
 
   const isCard = isCardTable(tag, attributes, declarations);
   const isButton = /data-id=["']react-email-button["']/i.test(attributes);
@@ -213,12 +265,29 @@ const styleForTag = (
     );
     setDefault('color', EMAIL_DESIGN.textColor, options.textColor);
     setDefault('color', EMAIL_DESIGN.mutedColor, options.mutedColor);
-    setDefault(
-      'margin-bottom',
-      `${EMAIL_DESIGN.paragraphSpacing}px`,
-      `${options.paragraphSpacing}px`,
-      'margin',
-    );
+    // A default paragraph that closes a block (before a table, button or the
+    // footer) is spaced by the section gap, not the paragraph gap.
+    if (!replaceSectionGap('margin-bottom', 'margin', shorthandBottom)) {
+      setDefault(
+        'margin-bottom',
+        `${EMAIL_DESIGN.paragraphSpacing}px`,
+        `${options.paragraphSpacing}px`,
+        'margin',
+      );
+    }
+    replaceSectionGap('margin-top', 'margin', shorthandTop);
+  }
+
+  // Blocks of default templates: a wrapper below a button, and the first
+  // totals row, whose cells hold the gap above the totals.
+  if (tag === 'div') {
+    return replaceSectionGap('margin-bottom', 'margin', shorthandBottom)
+      ? serialize()
+      : null;
+  }
+
+  if (tag === 'td' && cell === null) {
+    replaceSectionGap('padding-top', 'padding', shorthandTop);
   }
 
   if (tag === 'a') {
@@ -267,22 +336,26 @@ const styleForTag = (
   }
 
   if (tag === 'hr') {
-    setDefault(
-      'border-top',
-      `${EMAIL_DESIGN.dividerThickness}px ${EMAIL_DESIGN.dividerStyle} ${EMAIL_DESIGN.dividerColor}`,
-      options.dividerStyle === 'none'
-        ? '0'
-        : `${options.dividerThickness}px ${options.dividerStyle} ${options.dividerColor}`,
-    );
+    setDefault('border-top', DEFAULT_DIVIDER, dividerRule(options));
+  }
+
+  // Built-in layouts draw row rules as cell borders, not <hr>: theme the
+  // ones that still carry the default rule, and leave any other border alone.
+  if (tag === 'td' && cell === null && replaceDefaults) {
+    for (const side of ['border-top', 'border-bottom']) {
+      const current = declarations.get(side);
+
+      if (current !== undefined && isDefaultDivider(current)) {
+        declarations.set(side, dividerRule(options));
+      }
+    }
   }
 
   if (declarations.size === 0) {
     return null;
   }
 
-  return [...declarations]
-    .map(([property, value]) => `${property}:${value}`)
-    .join(';');
+  return serialize();
 };
 
 /** Apply global theme values only where markup still has the built-in defaults. */
@@ -295,7 +368,7 @@ export const applyEmailTheme = (
   let pendingCell: LayoutCell = null;
 
   return html.replace(
-    /<(body|table|td|h[1-3]|p|a|hr)\b([^>]*)>/gi,
+    /<(body|table|td|div|h[1-3]|p|a|hr)\b([^>]*)>/gi,
     (tagHtml, tag: string, attrs: string) => {
       const tagName = tag.toLowerCase();
       let cell: LayoutCell = null;
