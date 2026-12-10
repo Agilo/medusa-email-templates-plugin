@@ -80,6 +80,8 @@ export interface EmailTemplateListItem {
   enabled: boolean;
   subject_template: string;
   is_customized: boolean;
+  header_mode: EmailTemplateSectionMode;
+  footer_mode: EmailTemplateSectionMode;
   updated_at: string | null;
   warnings: string[];
 }

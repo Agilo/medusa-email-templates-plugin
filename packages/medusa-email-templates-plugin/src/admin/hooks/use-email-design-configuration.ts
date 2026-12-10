@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { sdk } from '../lib/sdk';
 import type {
@@ -74,4 +79,6 @@ export const useEmailDesignPreview = (
         },
       ),
     enabled: Boolean(templateKey),
+    // Keep the last render on screen while a changed design re-renders.
+    placeholderData: keepPreviousData,
   });

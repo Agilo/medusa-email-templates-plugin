@@ -25,6 +25,8 @@ const template = (): EmailTemplateListItem => ({
   enabled: true,
   subject_template: 'Your order #{{ order.display_id }}',
   is_customized: true,
+  header_mode: 'shared',
+  footer_mode: 'shared',
   updated_at: '2026-09-14T10:12:00.000Z',
   warnings: [],
 });

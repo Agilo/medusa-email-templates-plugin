@@ -1,16 +1,21 @@
-import { Check, PaperPlane, PencilSquare } from '@medusajs/icons';
+import {
+  Check,
+  EllipsisHorizontal,
+  PaperPlane,
+  PencilSquare,
+} from '@medusajs/icons';
 import {
   Alert,
   Container,
-  createDataTableColumnHelper,
-  DataTable,
+  DropdownMenu,
   Heading,
+  IconButton,
+  Skeleton,
   StatusBadge,
   Text,
   toast,
-  useDataTable,
 } from '@medusajs/ui';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import {
   useEmailProvider,
@@ -20,70 +25,81 @@ import { getApiErrorMessage } from '../../lib/api-error';
 import type { EmailProviderTransportState } from '../../lib/types';
 import TestEmailDrawer from './test-email-drawer';
 import TransportDrawer from './provider-drawer';
+import {
+  canSendTest,
+  credentialSummary,
+  fromAddress,
+  isConfigured,
+  LOCAL_PREVIEW_TRANSPORT_ID,
+  statusFor,
+} from './transport-status';
 
-type StatusColor = 'green' | 'red' | 'blue' | 'orange' | 'grey';
-
-type RowStatus = {
-  color: StatusColor;
-  label: string;
+type ProviderActionsProps = {
+  transport: EmailProviderTransportState;
+  onUse: () => void;
+  onEdit: () => void;
+  onTest: () => void;
 };
 
-const LOCAL_PREVIEW_TRANSPORT_ID = 'local-preview';
+const ProviderActions = ({
+  transport,
+  onUse,
+  onEdit,
+  onTest,
+}: ProviderActionsProps) => {
+  const canUse = !transport.selected && transport.available;
+  const canEdit = transport.id !== LOCAL_PREVIEW_TRANSPORT_ID;
+  const canTest = canSendTest(transport);
 
-const isConfigured = (transport: EmailProviderTransportState): boolean =>
-  transport.credential !== null ||
-  transport.credential_sources.includes('managed');
-
-const statusFor = (transport: EmailProviderTransportState): RowStatus => {
-  if (!isConfigured(transport)) {
-    return { color: 'orange', label: 'Not configured' };
+  if (!canUse && !canEdit && !canTest) {
+    return null;
   }
 
-  if (!transport.available) {
-    return transport.selected
-      ? { color: 'red', label: 'Cannot send' }
-      : { color: 'grey', label: 'Unavailable' };
-  }
-
-  return transport.selected
-    ? { color: 'green', label: 'Active' }
-    : { color: 'blue', label: 'Available' };
+  return (
+    <DropdownMenu>
+      <DropdownMenu.Trigger asChild>
+        <IconButton
+          size="small"
+          variant="transparent"
+          aria-label={`${transport.label} actions`}
+        >
+          <EllipsisHorizontal />
+        </IconButton>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="end">
+        {canUse && (
+          <>
+            <DropdownMenu.Item className="gap-x-2" onClick={onUse}>
+              <Check className="text-ui-fg-subtle" />
+              Use
+            </DropdownMenu.Item>
+            {(canEdit || canTest) && <DropdownMenu.Separator />}
+          </>
+        )}
+        {canEdit && (
+          <DropdownMenu.Item className="gap-x-2" onClick={onEdit}>
+            <PencilSquare className="text-ui-fg-subtle" />
+            {isConfigured(transport) ? 'Edit' : 'Configure'}
+          </DropdownMenu.Item>
+        )}
+        {canTest && (
+          <DropdownMenu.Item className="gap-x-2" onClick={onTest}>
+            <PaperPlane className="text-ui-fg-subtle" />
+            Send test
+          </DropdownMenu.Item>
+        )}
+      </DropdownMenu.Content>
+    </DropdownMenu>
+  );
 };
-
-const fromAddress = (transport: EmailProviderTransportState): string =>
-  typeof transport.config.from_address === 'string'
-    ? transport.config.from_address
-    : '-';
-
-const credentialSummary = (transport: EmailProviderTransportState): string => {
-  const credential = transport.credential;
-
-  if (!credential) {
-    return '-';
-  }
-
-  switch (credential.source) {
-    case 'environment':
-      return credential.env_var_name ?? 'Environment variable';
-    case 'encrypted_database':
-      return 'Stored API key';
-    case 'managed':
-      return 'Managed by Medusa';
-    default:
-      return '-';
-  }
-};
-
-const columnHelper = createDataTableColumnHelper<EmailProviderTransportState>();
 
 const SectionHeading = () => (
-  <>
+  <div className="flex flex-col gap-y-1 px-6 py-4">
     <Heading level="h2">Provider</Heading>
     <Text size="small" className="text-ui-fg-subtle">
-      Choose a delivery provider and configure its credentials. You can also
-      send a test email to verify that the provider is working correctly.
+      Only one provider sends at a time.
     </Text>
-  </>
+  </div>
 );
 
 const ProvidersSection = () => {
@@ -92,114 +108,10 @@ const ProvidersSection = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
 
-  const transports = useMemo(
-    () => provider?.transports ?? [],
-    [provider?.transports],
-  );
-
-  const editing = transports.find((it) => it.id === editingId) ?? null;
-  const testing = transports.find((it) => it.id === testingId) ?? null;
-
-  const columns = useMemo(
-    () => [
-      columnHelper.display({
-        id: 'transport',
-        header: 'Provider',
-        cell: ({ row }) => (
-          <div className="flex flex-col">
-            <Text size="small" leading="compact" weight="plus">
-              {row.original.label}
-            </Text>
-            {!row.original.available && row.original.unavailable_reason && (
-              <Text
-                size="xsmall"
-                leading="compact"
-                className="text-ui-fg-subtle"
-              >
-                {row.original.unavailable_reason}
-              </Text>
-            )}
-          </div>
-        ),
-      }),
-      columnHelper.display({
-        id: 'status',
-        header: 'Status',
-        cell: ({ row }) => {
-          const status = statusFor(row.original);
-
-          return <StatusBadge color={status.color}>{status.label}</StatusBadge>;
-        },
-      }),
-      columnHelper.accessor((row) => fromAddress(row), {
-        id: 'from',
-        header: 'Sends from',
-      }),
-      columnHelper.accessor((row) => credentialSummary(row), {
-        id: 'credential',
-        header: 'Credential',
-      }),
-      columnHelper.action({
-        actions: (ctx) => {
-          const transport = ctx.row.original;
-          const actions = [];
-
-          if (!transport.selected && transport.available) {
-            actions.push({
-              label: 'Use',
-              icon: <Check />,
-              onClick: () =>
-                saveProvider.mutate(
-                  {
-                    transport_id: transport.id,
-                    config: transport.config,
-                  },
-                  {
-                    onSuccess: () =>
-                      toast.success(`${transport.label} now sends email.`),
-                    onError: (mutationError: unknown) =>
-                      toast.error(getApiErrorMessage(mutationError)),
-                  },
-                ),
-            });
-          }
-
-          if (transport.id !== LOCAL_PREVIEW_TRANSPORT_ID) {
-            actions.push({
-              label: isConfigured(transport) ? 'Edit' : 'Configure',
-              icon: <PencilSquare />,
-              onClick: () => setEditingId(transport.id),
-            });
-          }
-
-          if (isConfigured(transport) && transport.available) {
-            actions.push({
-              label: 'Send test',
-              icon: <PaperPlane />,
-              onClick: () => setTestingId(transport.id),
-            });
-          }
-
-          return actions;
-        },
-      }),
-    ],
-    [saveProvider],
-  );
-
-  const table = useDataTable({
-    data: transports,
-    columns,
-    getRowId: (transport) => transport.id,
-    isLoading: isPending,
-  });
-
   if (isError) {
     return (
       <Container className="divide-y p-0">
-        <div className="flex flex-col gap-y-1 px-6 py-4">
-          <SectionHeading />
-        </div>
+        <SectionHeading />
         <div className="px-6 py-4">
           <Alert variant="error">{getApiErrorMessage(error)}</Alert>
         </div>
@@ -207,20 +119,146 @@ const ProvidersSection = () => {
     );
   }
 
+  if (isPending || !provider) {
+    return (
+      <Container className="divide-y p-0">
+        <SectionHeading />
+        <div className="px-6 py-4">
+          <Skeleton className="h-8 w-full" />
+        </div>
+      </Container>
+    );
+  }
+
+  const transports = provider.transports;
+  const active = transports.find((transport) => transport.selected) ?? null;
+  const others = transports.filter((transport) => !transport.selected);
+  const activeDetail = active
+    ? [fromAddress(active), credentialSummary(active)].filter(
+        (part): part is string => Boolean(part),
+      )
+    : [];
+  const editing = transports.find((it) => it.id === editingId) ?? null;
+  const testing = transports.find((it) => it.id === testingId) ?? null;
+
+  const use = (transport: EmailProviderTransportState) =>
+    saveProvider.mutate(
+      { transport_id: transport.id, config: transport.config },
+      {
+        onSuccess: () => toast.success(`${transport.label} now sends email.`),
+        onError: (mutationError: unknown) =>
+          toast.error(getApiErrorMessage(mutationError)),
+      },
+    );
+
+  const actionsFor = (transport: EmailProviderTransportState) => (
+    <ProviderActions
+      transport={transport}
+      onUse={() => use(transport)}
+      onEdit={() => setEditingId(transport.id)}
+      onTest={() => setTestingId(transport.id)}
+    />
+  );
+
   return (
-    <Container className="divide-y overflow-hidden p-0">
-      <DataTable instance={table}>
-        <DataTable.Toolbar className="flex-col items-start gap-y-1">
-          <SectionHeading />
-        </DataTable.Toolbar>
-        <DataTable.Table />
-      </DataTable>
+    <Container className="divide-y p-0">
+      <SectionHeading />
+
+      {active ? (
+        <div
+          role="group"
+          aria-label={active.label}
+          className="flex items-center gap-x-3 px-6 py-4"
+        >
+          <div
+            aria-hidden="true"
+            className="shadow-borders-base bg-ui-bg-base text-ui-fg-subtle flex size-8 shrink-0 items-center justify-center rounded-md"
+          >
+            <Text size="small" leading="compact" weight="plus">
+              {active.label.charAt(0)}
+            </Text>
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Text size="small" leading="compact" weight="plus">
+              {active.label}
+            </Text>
+            <Text
+              size="small"
+              leading="compact"
+              className="text-ui-fg-subtle truncate"
+            >
+              {active.available
+                ? activeDetail.map((part, index) => (
+                    <span key={part}>
+                      {index > 0 && ' · '}
+                      <span>{part}</span>
+                    </span>
+                  ))
+                : active.unavailable_reason}
+            </Text>
+          </div>
+          <StatusBadge color={statusFor(active).color}>
+            {statusFor(active).label}
+          </StatusBadge>
+          {actionsFor(active)}
+        </div>
+      ) : (
+        <div className="px-6 py-4">
+          <Alert variant="warning">
+            No provider sends email yet. Choose one below.
+          </Alert>
+        </div>
+      )}
+
+      {others.length > 0 && (
+        <div className="pb-2">
+          <Text
+            size="xsmall"
+            leading="compact"
+            weight="plus"
+            className="text-ui-fg-subtle px-6 pb-1 pt-3"
+          >
+            Other providers
+          </Text>
+          {others.map((transport) => {
+            const status = statusFor(transport);
+
+            return (
+              <div
+                key={transport.id}
+                role="group"
+                aria-label={transport.label}
+                className="flex items-center justify-between gap-x-2 px-6 py-1"
+              >
+                <div className="flex min-w-0 flex-col">
+                  <Text size="small" leading="compact" weight="plus">
+                    {transport.label}
+                  </Text>
+                  {!transport.available && transport.unavailable_reason && (
+                    <Text
+                      size="xsmall"
+                      leading="compact"
+                      className="text-ui-fg-subtle"
+                    >
+                      {transport.unavailable_reason}
+                    </Text>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-x-1">
+                  <StatusBadge color={status.color}>{status.label}</StatusBadge>
+                  {actionsFor(transport)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {editing && (
         <TransportDrawer
           key={editing.id}
           transport={editing}
-          encryptionAvailable={provider?.encryption_available ?? false}
+          encryptionAvailable={provider.encryption_available}
           onClose={() => setEditingId(null)}
         />
       )}

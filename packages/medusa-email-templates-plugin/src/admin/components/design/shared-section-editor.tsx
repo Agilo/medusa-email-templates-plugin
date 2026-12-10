@@ -125,6 +125,8 @@ const buildEditorTemplate = (
   enabled: true,
   subject_template: '',
   is_customized: false,
+  header_mode: 'shared',
+  footer_mode: 'shared',
   updated_at: null,
   warnings: [],
   editor_content: editorContent,
@@ -249,7 +251,7 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
           <Button
             size="small"
             variant="secondary"
-            onClick={() => navigate('/settings/email')}
+            onClick={() => navigate('/settings/email/design')}
           >
             <ArrowLeft />
             Back

@@ -11,6 +11,7 @@ import {
   createDataTableColumnHelper,
   DataTable,
   Heading,
+  StatusBadge,
   Switch,
   Text,
   toast,
@@ -40,34 +41,25 @@ const firstWarning = (
   return code ? describeWarning(code) : null;
 };
 
-const lastEdited = (template: EmailTemplateListItem): string => {
-  if (!template.updated_at) {
-    return 'Never';
-  }
+const matchesSearch = (template: EmailTemplateListItem, query: string) => {
+  const needle = query.trim().toLowerCase();
 
-  const edited = new Date(template.updated_at);
-
-  if (Number.isNaN(edited.getTime())) {
-    return 'Never';
-  }
-
-  return edited.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  return (
+    !needle ||
+    template.label.toLowerCase().includes(needle) ||
+    template.event.toLowerCase().includes(needle)
+  );
 };
 
 const columnHelper = createDataTableColumnHelper<EmailTemplateListItem>();
 
 const SectionHeading = () => (
-  <>
+  <div className="flex flex-col gap-y-1">
     <Heading level="h2">Templates</Heading>
     <Text size="small" className="text-ui-fg-subtle">
-      One template per registered event. Disabled templates are skipped at send
-      time, so nothing goes out until you turn it on.
+      One email per event. Turn one off to stop sending it without losing edits.
     </Text>
-  </>
+  </div>
 );
 
 const editorPath = (templateKey: string) =>
@@ -93,8 +85,13 @@ const TemplatesSection = () => {
   const prompt = usePrompt();
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const [testKey, setTestKey] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
 
   const templates = useMemo(() => data?.templates ?? [], [data?.templates]);
+  const visibleTemplates = useMemo(
+    () => templates.filter((template) => matchesSearch(template, search)),
+    [templates, search],
+  );
 
   const previewing =
     templates.find((it) => it.template_key === previewKey) ?? null;
@@ -149,23 +146,37 @@ const TemplatesSection = () => {
         id: 'template',
         header: 'Template',
         cell: ({ row }) => (
-          <div className="flex flex-col">
-            <Text size="small" leading="compact" weight="plus">
-              {row.original.label}
-            </Text>
-            <Text
-              size="xsmall"
-              leading="compact"
-              className="text-ui-fg-subtle font-mono"
-            >
-              {row.original.event}
-            </Text>
-          </div>
+          <Text size="small" leading="compact" weight="plus">
+            {row.original.label}
+          </Text>
         ),
       }),
       columnHelper.display({
+        id: 'event',
+        header: 'Event',
+        cell: ({ row }) => (
+          <Text
+            size="xsmall"
+            leading="compact"
+            className="text-ui-fg-subtle font-mono"
+          >
+            {row.original.event}
+          </Text>
+        ),
+      }),
+      columnHelper.display({
+        id: 'content',
+        header: 'Content',
+        cell: ({ row }) =>
+          row.original.is_customized ? (
+            <StatusBadge color="blue">Customized</StatusBadge>
+          ) : (
+            <StatusBadge color="grey">Default</StatusBadge>
+          ),
+      }),
+      columnHelper.display({
         id: 'status',
-        header: 'Status',
+        header: 'Enabled',
         cell: ({ row }) => {
           const template = row.original;
           const warning = firstWarning(template);
@@ -210,14 +221,6 @@ const TemplatesSection = () => {
           );
         },
       }),
-      columnHelper.accessor(
-        (row) => (row.is_customized ? 'Custom' : 'Default'),
-        { id: 'source', header: 'Source' },
-      ),
-      columnHelper.accessor((row) => lastEdited(row), {
-        id: 'updated',
-        header: 'Last edited',
-      }),
       columnHelper.action({
         actions: (ctx) => {
           const template = ctx.row.original;
@@ -259,17 +262,18 @@ const TemplatesSection = () => {
   );
 
   const table = useDataTable({
-    data: templates,
+    data: visibleTemplates,
     columns,
     getRowId: (template) => template.template_key,
     isLoading: isPending,
     onRowClick: openTemplate,
+    search: { state: search, onSearchChange: setSearch, debounce: 0 },
   });
 
   if (isError) {
     return (
       <Container className="divide-y p-0">
-        <div className="flex flex-col gap-y-1 px-6 py-4">
+        <div className="px-6 py-4">
           <SectionHeading />
         </div>
         <div className="px-6 py-4">
@@ -282,10 +286,18 @@ const TemplatesSection = () => {
   return (
     <Container className="divide-y overflow-hidden p-0">
       <DataTable instance={table}>
-        <DataTable.Toolbar className="flex-col items-start gap-y-1">
+        <DataTable.Toolbar className="flex flex-wrap items-center justify-between gap-3">
           <SectionHeading />
+          <DataTable.Search placeholder="Search templates" />
         </DataTable.Toolbar>
-        <DataTable.Table />
+        <DataTable.Table
+          emptyState={{
+            filtered: {
+              heading: 'No templates found',
+              description: 'Try another name or event.',
+            },
+          }}
+        />
       </DataTable>
 
       {previewing && (

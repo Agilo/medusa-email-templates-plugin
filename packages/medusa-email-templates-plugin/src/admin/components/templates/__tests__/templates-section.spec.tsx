@@ -42,6 +42,8 @@ const templates = (): EmailTemplateListItem[] => [
     enabled: true,
     subject_template: 'Your order #{{ order.display_id }}',
     is_customized: true,
+    header_mode: 'shared',
+    footer_mode: 'shared',
     updated_at: '2026-09-14T10:12:00.000Z',
     warnings: [],
   },
@@ -53,6 +55,8 @@ const templates = (): EmailTemplateListItem[] => [
     enabled: false,
     subject_template: 'You have been invited',
     is_customized: false,
+    header_mode: 'shared',
+    footer_mode: 'shared',
     updated_at: null,
     warnings: [],
   },
@@ -64,6 +68,8 @@ const templates = (): EmailTemplateListItem[] => [
     enabled: true,
     subject_template: 'Reset your password',
     is_customized: true,
+    header_mode: 'shared',
+    footer_mode: 'shared',
     updated_at: '2026-09-16T08:30:00.000Z',
     warnings: ['storefront_url_not_configured'],
   },
@@ -101,11 +107,45 @@ describe('TemplatesSection', () => {
     renderSection();
     await screen.findByText('Order placed');
 
-    expect(within(row('Order placed')).getByText('Custom')).toBeInTheDocument();
+    expect(
+      within(row('Order placed')).getByText('Customized'),
+    ).toBeInTheDocument();
     expect(
       within(row('Admin invite')).getByText('Default'),
     ).toBeInTheDocument();
-    expect(within(row('Admin invite')).getByText('Never')).toBeInTheDocument();
+    expect(screen.queryByText('Last edited')).toBeNull();
+  });
+
+  it('shows each event in its own column', async () => {
+    fetchMock.mockResolvedValue({ templates: templates(), count: 3 });
+
+    renderSection();
+    await screen.findByText('Order placed');
+
+    expect(
+      screen.getByRole('columnheader', { name: 'Event' }),
+    ).toBeInTheDocument();
+    expect(
+      within(row('Order placed')).getByText('order.placed'),
+    ).toBeInTheDocument();
+  });
+
+  it('narrows the list by name or event as you search', async () => {
+    fetchMock.mockResolvedValue({ templates: templates(), count: 3 });
+
+    renderSection();
+    await screen.findByText('Order placed');
+
+    await userEvent.type(screen.getByRole('searchbox'), 'invite');
+
+    await waitFor(() => expect(screen.queryByText('Order placed')).toBeNull());
+    expect(screen.getByText('Admin invite')).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.type(screen.getByRole('searchbox'), 'auth.password');
+
+    await waitFor(() => expect(screen.queryByText('Admin invite')).toBeNull());
+    expect(screen.getByText('Password reset (customer)')).toBeInTheDocument();
   });
 
   it('flags a template that cannot send, beside its switch', async () => {

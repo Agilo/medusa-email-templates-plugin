@@ -69,15 +69,43 @@ const renderSection = () => {
   return render(<ProvidersSection />, { wrapper });
 };
 
-const openRowMenu = async (rowName: string) => {
-  const row = screen.getByRole('row', { name: new RegExp(rowName) });
-
-  await userEvent.click(within(row).getByRole('button'));
+const openRowMenu = async (providerName: string) => {
+  await userEvent.click(
+    screen.getByRole('button', { name: `${providerName} actions` }),
+  );
 };
 
 describe('ProvidersSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('lists the active provider first and the others below', async () => {
+    fetchMock.mockResolvedValue({ provider: providerState() });
+
+    renderSection();
+
+    const active = await screen.findByRole('group', { name: 'Resend' });
+    expect(within(active).getByText('Active')).toBeInTheDocument();
+    expect(screen.getByText('Other providers')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('group', { name: 'Mailgun' })).getByText(
+        'Available',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('asks for a provider when none is selected', async () => {
+    const state = providerState();
+    state.selected_transport_id = null;
+    state.transports[1].selected = false;
+    fetchMock.mockResolvedValue({ provider: state });
+
+    renderSection();
+
+    expect(
+      await screen.findByText('No provider sends email yet. Choose one below.'),
+    ).toBeInTheDocument();
   });
 
   it('renders a row per transport with its status', async () => {
