@@ -205,6 +205,7 @@ const injectIntoCard = (
   html: string,
   header: string,
   footer: string,
+  cardRadius?: string,
 ): string | null => {
   const tables = [...html.matchAll(/<table\b[^>]*>/gi)];
   const card =
@@ -266,7 +267,9 @@ const injectIntoCard = (
 
   const rowEnd = end + rowEndMatch.index + rowEndMatch[0].length;
   const radius =
-    card[0].match(/border-radius\s*:\s*([^;"']+)/i)?.[1]?.trim() ?? '0';
+    cardRadius ??
+    card[0].match(/border-radius\s*:\s*([^;"']+)/i)?.[1]?.trim() ??
+    '0';
   const cellTag = cell[0].replace(/^<td\b/i, `<td ${CARD_CELL_ATTRIBUTE}=""`);
 
   return [
@@ -289,10 +292,15 @@ const injectIntoCard = (
 export const applySharedEmailSections = (
   html: string,
   sections: { header?: string; footer?: string },
+  /**
+   * The card's corner radius (a CSS length) when a design will restyle the
+   * card; otherwise a band copies the radius the card has in the HTML.
+   */
+  cardRadius?: string,
 ): string => {
   const header = sections.header ?? '';
   const footer = sections.footer ?? '';
-  const cardHtml = injectIntoCard(html, header, footer);
+  const cardHtml = injectIntoCard(html, header, footer, cardRadius);
 
   if (cardHtml) {
     return cardHtml;

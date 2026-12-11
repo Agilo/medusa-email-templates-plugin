@@ -190,6 +190,33 @@ describe('composeEmailTemplate', () => {
     expect(compiled).toContain('color:#ff0000;font-size:20px');
   });
 
+  it('rounds a header band like the designed card, not the original one', async () => {
+    const band = {
+      editor_content: { type: 'doc' },
+      html: '<table width="100%" role="presentation" class="email-section-band" style="background-color:#8b6823"><tbody><tr><td style="padding:24px"><p>Store</p></td></tr></tbody></table>',
+    };
+    const compose = async (
+      cardRadius: number,
+      overrides: Partial<EmailTemplateSource> = {},
+    ) =>
+      (
+        await composeEmailTemplate(
+          source(defaultSections, overrides),
+          resolveEmailDesignConfiguration({
+            header_content: band,
+            theme_options: { cardRadius },
+          }),
+        )
+      ).html_template ?? '';
+
+    expect(await compose(0)).toContain('border-radius:0px 0px 0 0');
+    expect(await compose(16)).toContain('border-radius:16px 16px 0 0');
+    // Without the design, the card keeps its own corners and so does the band.
+    expect(await compose(16, { apply_global_design: false })).toContain(
+      'border-radius:8px 8px 0 0',
+    );
+  });
+
   it('styles only the page and card cells of the default layout', async () => {
     const definition = getEmailEventDefinitionByTemplateKey('order-placed');
     const compiled =

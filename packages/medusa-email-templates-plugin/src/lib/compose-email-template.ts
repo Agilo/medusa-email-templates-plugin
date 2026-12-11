@@ -436,10 +436,14 @@ export const composeEmailTemplate = async (
       : sectionOptions?.footer_mode === 'hidden'
         ? ''
         : sharedFooter;
-  const withSections = applySharedEmailSections(template.html_template ?? '', {
-    header,
-    footer,
-  });
+  const withSections = applySharedEmailSections(
+    template.html_template ?? '',
+    { header, footer },
+    // The design restyles the card afterwards; bands must match it.
+    template.apply_global_design
+      ? `${design.theme_options.cardRadius}px`
+      : undefined,
+  );
 
   return {
     ...template,
