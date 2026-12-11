@@ -1,5 +1,5 @@
 import { Alert, clx, Label, Select, Skeleton, Text } from '@medusajs/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useEmailDesignPreview } from '../../hooks/use-email-design-configuration';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
@@ -7,6 +7,7 @@ import { useElementWidth } from '../../hooks/use-element-size';
 import { getApiErrorMessage } from '../../lib/api-error';
 import type { EmailDesignConfiguration } from '../../lib/types';
 import { PREVIEW_TEMPLATES } from './design-utils';
+import PillTabs from './pill-tabs';
 
 type Viewport = 'desktop' | 'mobile';
 
@@ -31,9 +32,30 @@ type DesignPreviewProps = {
   draft: EmailDesignConfiguration;
   className?: string;
   style?: React.CSSProperties;
+  /** Label of the template picker. */
+  label?: string;
+  /** Shown first in the toolbar; the template picker then moves right. */
+  leading?: ReactNode;
+  /** Extra toolbar controls, before the zoom level. */
+  controls?: ReactNode;
+  /** Adjusts the rendered email before it is shown, e.g. to highlight part. */
+  transformHtml?: (html: string) => string;
 };
 
-const DesignPreview = ({ draft, className, style }: DesignPreviewProps) => {
+const VIEWPORTS = [
+  { value: 'desktop', label: 'Desktop' },
+  { value: 'mobile', label: 'Mobile' },
+] as const;
+
+const DesignPreview = ({
+  draft,
+  className,
+  style,
+  label = 'Preview',
+  leading,
+  controls,
+  transformHtml,
+}: DesignPreviewProps) => {
   const [templateKey, setTemplateKey] = useState<string>(
     PREVIEW_TEMPLATES[0].key,
   );
@@ -44,7 +66,8 @@ const DesignPreview = ({ draft, className, style }: DesignPreviewProps) => {
 
   const debouncedDraft = useDebouncedValue(draft);
   const preview = useEmailDesignPreview(templateKey, debouncedDraft);
-  const html = preview.data?.preview.html ?? '';
+  const rendered = preview.data?.preview.html ?? '';
+  const html = rendered && transformHtml ? transformHtml(rendered) : rendered;
 
   const frameWidth = PREVIEW_FRAME_WIDTH[viewport];
   const scale = previewScale(available, frameWidth);
@@ -75,6 +98,29 @@ const DesignPreview = ({ draft, className, style }: DesignPreviewProps) => {
     return () => cancelAnimationFrame(frame);
   }, [viewport]);
 
+  const templatePicker = (
+    <div className="flex items-center gap-x-2">
+      <Label size="small" weight="plus" htmlFor="email-design-preview-template">
+        {label}
+      </Label>
+      <Select value={templateKey} onValueChange={setTemplateKey}>
+        <Select.Trigger
+          id="email-design-preview-template"
+          style={{ width: 176 }}
+        >
+          <Select.Value />
+        </Select.Trigger>
+        <Select.Content>
+          {PREVIEW_TEMPLATES.map((template) => (
+            <Select.Item key={template.key} value={template.key}>
+              {template.label}
+            </Select.Item>
+          ))}
+        </Select.Content>
+      </Select>
+    </div>
+  );
+
   return (
     <section
       aria-label="Live preview"
@@ -82,31 +128,10 @@ const DesignPreview = ({ draft, className, style }: DesignPreviewProps) => {
       style={style}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <div className="flex items-center gap-x-2">
-          <Label
-            size="small"
-            weight="plus"
-            htmlFor="email-design-preview-template"
-          >
-            Preview
-          </Label>
-          <Select value={templateKey} onValueChange={setTemplateKey}>
-            <Select.Trigger
-              id="email-design-preview-template"
-              style={{ width: 176 }}
-            >
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Content>
-              {PREVIEW_TEMPLATES.map((template) => (
-                <Select.Item key={template.key} value={template.key}>
-                  {template.label}
-                </Select.Item>
-              ))}
-            </Select.Content>
-          </Select>
-        </div>
-        <div className="flex items-center gap-x-3">
+        {leading ?? templatePicker}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {leading && templatePicker}
+          {controls}
           <Text
             size="xsmall"
             leading="compact"
@@ -117,29 +142,12 @@ const DesignPreview = ({ draft, className, style }: DesignPreviewProps) => {
           >
             {percent}%
           </Text>
-          <div
-            role="tablist"
-            aria-label="Preview width"
-            className="flex items-center gap-x-1"
-          >
-            {(['desktop', 'mobile'] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="tab"
-                aria-selected={viewport === option}
-                onClick={() => setViewport(option)}
-                className={clx(
-                  'txt-compact-small-plus rounded-full px-3 py-1 outline-none focus-visible:shadow-borders-focus',
-                  viewport === option
-                    ? 'bg-ui-bg-base text-ui-fg-base shadow-elevation-card-rest'
-                    : 'text-ui-fg-subtle hover:bg-ui-bg-base-hover',
-                )}
-              >
-                {option === 'desktop' ? 'Desktop' : 'Mobile'}
-              </button>
-            ))}
-          </div>
+          <PillTabs
+            label="Preview width"
+            value={viewport}
+            options={VIEWPORTS}
+            onChange={setViewport}
+          />
         </div>
       </div>
 

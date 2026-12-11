@@ -45,6 +45,8 @@ type EmailTemplateEditorProps = {
   template: EmailTemplateDetail;
   onDirty: () => void;
   themeOptions?: EmailDesignThemeOptions;
+  /** Fill the parent's height, scrolling the canvas instead of growing. */
+  fill?: boolean;
 };
 
 /**
@@ -117,7 +119,7 @@ const CANVAS_CLASS = [
 const EmailTemplateEditor = forwardRef<
   EmailTemplateEditorHandle,
   EmailTemplateEditorProps
->(({ template, onDirty, themeOptions }, ref) => {
+>(({ template, onDirty, themeOptions, fill = false }, ref) => {
   const extensions = useMemo(
     () => [
       /*
@@ -232,8 +234,12 @@ const EmailTemplateEditor = forwardRef<
 
   return (
     <EditorContext.Provider value={{ editor }}>
-      <div className="flex min-h-[32rem]">
-        <div className="min-w-0 flex-1">
+      <div className={fill ? 'flex h-full min-h-0' : 'flex min-h-[32rem]'}>
+        <div
+          className={
+            fill ? 'min-h-0 min-w-0 flex-1 overflow-y-auto' : 'min-w-0 flex-1'
+          }
+        >
           <EditorContent editor={editor} className={CANVAS_CLASS} />
         </div>
 
