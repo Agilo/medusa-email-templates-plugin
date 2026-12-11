@@ -5,6 +5,7 @@ import {
 import type { EmailDesignConfiguration } from './email-design-configuration';
 import {
   applySharedEmailSections,
+  CARD_CELL_ATTRIBUTE,
   resolveSharedEmailSectionHtml,
 } from './shared-email-sections';
 import { composeEmailDocument } from './rendering/compose-email-document';
@@ -286,8 +287,10 @@ const styleForTag = (
       : null;
   }
 
+  // Longhand only: the totals row spaces itself with `padding-top`, while a
+  // shorthand `padding` is a box's own inset (such as a section background).
   if (tag === 'td' && cell === null) {
-    replaceSectionGap('padding-top', 'padding', shorthandTop);
+    replaceSectionGap('padding-top', '', shorthandTop);
   }
 
   if (tag === 'a') {
@@ -364,7 +367,9 @@ export const applyEmailTheme = (
   options: EmailDesignConfiguration['theme_options'],
   replaceDefaults = false,
 ): string => {
-  // The first cell after the page or card table is that table's layout cell.
+  // The first cell after the page or card table is that table's layout cell,
+  // unless the card's cell is marked: then band rows come before it.
+  const markedCardCell = html.includes(CARD_CELL_ATTRIBUTE);
   let pendingCell: LayoutCell = null;
 
   return html.replace(
@@ -376,11 +381,14 @@ export const applyEmailTheme = (
       if (tagName === 'table') {
         if (/\bdata-page(?:\s|=|>|$)/i.test(attrs)) {
           pendingCell = 'page';
-        } else if (isCardTable(tagName, attrs, parseStyle(attrs))) {
+        } else if (
+          !markedCardCell &&
+          isCardTable(tagName, attrs, parseStyle(attrs))
+        ) {
           pendingCell = 'card';
         }
       } else if (tagName === 'td') {
-        cell = pendingCell;
+        cell = attrs.includes(CARD_CELL_ATTRIBUTE) ? 'card' : pendingCell;
         pendingCell = null;
       }
 

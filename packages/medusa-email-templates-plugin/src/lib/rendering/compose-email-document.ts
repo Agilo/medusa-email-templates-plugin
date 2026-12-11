@@ -6,6 +6,7 @@ import type {
   EmailTemplateSectionOptions,
 } from '../templates';
 import type { EmailTemplateSource } from './render-template';
+import { arrangeEmailDocument } from './arrange-email-document';
 import { createEmailThemeStyles } from './email-theme';
 import {
   createRepeatEmailNode,
@@ -111,9 +112,30 @@ export const composeEmailDocument = async (
     importEsm<ReactEmailExtensions>('@react-email/editor/extensions'),
     importEsm<ReactEmailPlugins>('@react-email/editor/plugins'),
   ]);
+  const arranged = arrangeEmailDocument({
+    header: headerNodes,
+    body,
+    footer: footerNodes,
+    cardPadding: design.theme_options.cardPadding,
+    cardRadius: design.theme_options.cardRadius,
+  });
+  const styles = createEmailThemeStyles(design.theme_options);
   const theme = plugins.extendTheme(
     'basic',
-    createEmailThemeStyles(design.theme_options),
+    arranged.fullWidth
+      ? {
+          ...styles,
+          // A band spans the card; the padding moves to the content block.
+          container: {
+            ...styles.container,
+            padding: 0,
+            paddingTop: 0,
+            paddingRight: 0,
+            paddingBottom: 0,
+            paddingLeft: 0,
+          },
+        }
+      : styles,
   );
   const editor = new Editor({
     extensions: [
@@ -122,10 +144,7 @@ export const composeEmailDocument = async (
       createVariableEmailNode(core.EmailNode),
       createRepeatEmailNode(core.EmailNode),
     ],
-    content: {
-      type: 'doc',
-      content: [...headerNodes, ...body, ...footerNodes],
-    },
+    content: { type: 'doc', content: arranged.content },
   });
 
   try {
