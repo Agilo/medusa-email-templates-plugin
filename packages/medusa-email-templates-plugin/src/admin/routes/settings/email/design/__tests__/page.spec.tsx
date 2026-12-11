@@ -106,6 +106,24 @@ const respond = (saved = designResponse()) =>
     return { preview: { subject: '', html: '<p>Preview</p>', text: '' } };
   });
 
+const shared = { header_mode: 'shared', footer_mode: 'shared' } as const;
+
+/** Like `respond`, with these templates in the list. */
+const respondWithTemplates = (templates: EmailTemplateListItem[]) =>
+  fetchMock.mockImplementation(async (input) => {
+    const path = String(input);
+
+    if (path === '/admin/email/design') {
+      return designResponse();
+    }
+
+    if (path === '/admin/email/templates') {
+      return { templates, count: templates.length };
+    }
+
+    return { preview: { subject: '', html: '<p>Preview</p>', text: '' } };
+  });
+
 const renderPage = () => {
   const { wrapper } = createQueryWrapper();
 
@@ -258,6 +276,51 @@ describe('EmailDesignPage', () => {
     renderPage();
 
     expect(await screen.findAllByText('Used by 2 templates')).toHaveLength(2);
+  });
+
+  it('previews any template, starting with Order placed', async () => {
+    const templates = [
+      {
+        ...listItem('email-verification', shared),
+        label: 'Email verification',
+      },
+      { ...listItem('order-placed', shared), label: 'Order placed' },
+    ];
+    respondWithTemplates(templates);
+    renderPage();
+
+    // Not the first in the list: Order placed shows the most of a design.
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('Preview', { selector: 'button' }),
+      ).toHaveTextContent('Order placed'),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/admin/email/templates/order-placed/preview',
+      expect.anything(),
+    );
+  });
+
+  it('previews the first template when Order placed is not registered', async () => {
+    respondWithTemplates([
+      {
+        ...listItem('email-verification', shared),
+        label: 'Email verification',
+      },
+    ]);
+    renderPage();
+
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('Preview', { selector: 'button' }),
+      ).toHaveTextContent('Email verification'),
+    );
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/admin/email/templates/email-verification/preview',
+        expect.anything(),
+      ),
+    );
   });
 
   it('zooms the preview out instead of reflowing it', async () => {

@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEmailDesignPreview } from '../../hooks/use-email-design-configuration';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { useElementWidth } from '../../hooks/use-element-size';
+import { useEmailTemplates } from '../../hooks/use-email-templates';
 import { getApiErrorMessage } from '../../lib/api-error';
 import type { EmailDesignConfiguration } from '../../lib/types';
-import { PREVIEW_TEMPLATES } from './design-utils';
+import { DEFAULT_PREVIEW_TEMPLATE } from './design-utils';
 import PillTabs from './pill-tabs';
 
 type Viewport = 'desktop' | 'mobile';
@@ -56,9 +57,20 @@ const DesignPreview = ({
   controls,
   transformHtml,
 }: DesignPreviewProps) => {
-  const [templateKey, setTemplateKey] = useState<string>(
-    PREVIEW_TEMPLATES[0].key,
+  const [chosenKey, setTemplateKey] = useState<string>(
+    DEFAULT_PREVIEW_TEMPLATE.key,
   );
+  // Every template there is, built-in or registered, under its own label.
+  const templates = useEmailTemplates();
+  const templateOptions = templates.data?.templates.length
+    ? templates.data.templates.map((template) => ({
+        key: template.template_key,
+        label: template.label,
+      }))
+    : [DEFAULT_PREVIEW_TEMPLATE];
+  const templateKey = templateOptions.some((option) => option.key === chosenKey)
+    ? chosenKey
+    : templateOptions[0].key;
   const [viewport, setViewport] = useState<Viewport>('desktop');
   const [setArea, available] = useElementWidth<HTMLDivElement>();
   const [frameHeight, setFrameHeight] = useState(DEFAULT_FRAME_HEIGHT);
@@ -106,12 +118,12 @@ const DesignPreview = ({
       <Select value={templateKey} onValueChange={setTemplateKey}>
         <Select.Trigger
           id="email-design-preview-template"
-          style={{ width: 176 }}
+          style={{ width: 224 }}
         >
           <Select.Value />
         </Select.Trigger>
         <Select.Content>
-          {PREVIEW_TEMPLATES.map((template) => (
+          {templateOptions.map((template) => (
             <Select.Item key={template.key} value={template.key}>
               {template.label}
             </Select.Item>
@@ -168,7 +180,7 @@ const DesignPreview = ({
           <div className="mx-auto" style={{ width: frameWidth, zoom: scale }}>
             <iframe
               ref={iframeRef}
-              title={`${PREVIEW_TEMPLATES.find((it) => it.key === templateKey)?.label ?? templateKey} email preview`}
+              title={`${templateOptions.find((it) => it.key === templateKey)?.label ?? templateKey} email preview`}
               srcDoc={html}
               // Same origin only so the frame can be measured; scripts stay off.
               sandbox="allow-same-origin"

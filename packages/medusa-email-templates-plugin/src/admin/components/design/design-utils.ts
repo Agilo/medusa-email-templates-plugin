@@ -16,8 +16,8 @@ export const sameTheme = (
   b: EmailDesignThemeOptions,
 ): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-export const PREVIEW_TEMPLATES = [
-  { key: 'order-placed', label: 'Order placed' },
-  { key: 'password-reset-customer', label: 'Password reset' },
-  { key: 'invite-created', label: 'Admin invite' },
-] as const;
+/** Previewed first, and while the template list is still loading. */
+export const DEFAULT_PREVIEW_TEMPLATE = {
+  key: 'order-placed',
+  label: 'Order placed',
+} as const;
