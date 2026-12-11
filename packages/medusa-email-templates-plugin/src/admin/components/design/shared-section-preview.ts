@@ -44,7 +44,7 @@ export const applySharedSectionToPreview = (
 };
 
 /**
- * Outlines the shared section in a rendered email and fades the rest, so the
+ * Fades everything in a rendered email except the shared section, so the
  * preview shows where it sits. Emails without the section's marker (composed
  * from an edited document) are returned unchanged.
  */
@@ -58,11 +58,8 @@ export const highlightSharedSection = (
     return html;
   }
 
-  const label = section === 'header' ? 'Shared header' : 'Shared footer';
   const style = `<style>
 table[data-card] > tbody > tr > td > :not(${marker}) { opacity: .45; }
-${marker} { position: relative; border-radius: 4px; outline: 1.5px dashed #2563eb; outline-offset: 8px; }
-${marker}::before { content: '${label}'; position: absolute; top: -30px; left: -10px; padding: 0 6px; border-radius: 4px; background: #2563eb; color: #fff; font: 500 11px/18px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
 </style>`;
 
   return /<\/head>/i.test(html)

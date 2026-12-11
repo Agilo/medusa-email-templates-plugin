@@ -28,7 +28,10 @@ import {
   countSharedSections,
   formatTemplateCount,
 } from '../../lib/shared-section-usage';
-import type { EmailTemplateDetail } from '../../lib/types';
+import type {
+  EmailDesignThemeOptions,
+  EmailTemplateDetail,
+} from '../../lib/types';
 import { resolveSharedEmailSectionHtml } from '../../../lib/shared-email-sections';
 import {
   SECTION_BAND_CLASS,
@@ -202,21 +205,59 @@ type View = (typeof VIEWS)[number]['value'];
 
 const DESIGN_PATH = '/settings/email/design';
 
+/** Faint text lines: a heading and a short paragraph. */
+const placeholderLines = (color: string): string => {
+  const bar = (top: number, width: string, height: number) =>
+    `linear-gradient(${color},${color}) 0 ${top}px/${width} ${height}px no-repeat`;
+
+  return [
+    bar(0, '45%', 14),
+    bar(30, '100%', 8),
+    bar(46, '92%', 8),
+    bar(62, '64%', 8),
+  ].join(',');
+};
+
 /**
- * Shows a band in the editor as the email will: across the card's padding,
- * to its edges, with the card's outer corners.
+ * The canvas around the section, drawn with CSS so it can never be edited,
+ * selected or saved.
+ *
+ * - Placeholder lines stand for the template's own content: after the
+ *   header, before the footer, spaced as in the email (Section spacing from
+ *   ordinary content, Content padding from a band).
+ * - A band spans the card's padding to its edges, with the card's outer
+ *   corners.
+ * - The editor keeps an empty line after the last block. The email drops it
+ *   after a band, so the canvas hides it too; typing on it shows it again.
  */
-const bandCanvasCss = (
+const sectionCanvasCss = (
   section: SharedEmailSection,
-  theme: { cardPadding: number; cardRadius: number },
+  theme: EmailDesignThemeOptions,
 ): string => {
-  const band = `[data-section-canvas="${section}"] [data-type="container"] > .${SECTION_BAND_CLASS}`;
+  const card = `[data-section-canvas="${section}"] [data-type="container"]`;
+  const band = `${card} > .${SECTION_BAND_CLASS}`;
   const padding = `${theme.cardPadding}px`;
   const radius = `${theme.cardRadius}px`;
+  const emptyLine = 'p:last-child > br.ProseMirror-trailingBreak:only-child';
+  const header = section === 'header';
+  const placeholder = header ? `${card}::after` : `${card}::before`;
+  const nextToBand = header
+    ? `${card}:has(> .${SECTION_BAND_CLASS}:first-child)::after`
+    : `${card}:has(> .${SECTION_BAND_CLASS})::before`;
+  const gap = header ? 'margin-top' : 'margin-bottom';
+  const color = `color-mix(in srgb, ${theme.textColor} 12%, transparent)`;
 
-  return section === 'header'
-    ? `${band}:first-child{margin:-${padding} -${padding} 0;border-radius:${radius} ${radius} 0 0}`
-    : `${band}{margin-left:-${padding};margin-right:-${padding}}${band}:last-child{margin-bottom:-${padding};border-radius:0 0 ${radius} ${radius}}`;
+  return [
+    `${placeholder}{content:"";display:block;height:70px;${gap}:${theme.sectionSpacing}px;background:${placeholderLines(color)};pointer-events:none}`,
+    `${nextToBand}{${gap}:${padding}}`,
+    `${band} + p:last-child:has(> br.ProseMirror-trailingBreak:only-child){display:none}`,
+    header
+      ? `${band}:first-child{margin:-${padding} -${padding} 0;border-radius:${radius} ${radius} 0 0}`
+      : [
+          `${band}{margin-left:-${padding};margin-right:-${padding}}`,
+          `${band}:last-child,${band}:has(+ ${emptyLine}){margin-bottom:-${padding};border-radius:0 0 ${radius} ${radius}}`,
+        ].join(''),
+  ].join('');
 };
 
 const usageText = (section: SharedEmailSection, count: number | null) => {
@@ -492,7 +533,7 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
               data-section-canvas={section}
             >
               <style>
-                {bandCanvasCss(section, configuration.theme_options)}
+                {sectionCanvasCss(section, configuration.theme_options)}
               </style>
               <Suspense fallback={<Skeleton className="h-full w-full" />}>
                 <EmailTemplateEditor

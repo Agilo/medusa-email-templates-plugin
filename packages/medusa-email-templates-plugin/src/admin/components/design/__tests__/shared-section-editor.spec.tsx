@@ -105,10 +105,10 @@ const listItem = (
   warnings: [],
 });
 
-const renderEditor = () => {
+const renderEditor = (section: 'header' | 'footer' = 'header') => {
   const { wrapper } = createQueryWrapper();
 
-  return render(<SharedSectionEditor section="header" />, { wrapper });
+  return render(<SharedSectionEditor section={section} />, { wrapper });
 };
 
 describe('SharedSectionEditor', () => {
@@ -253,6 +253,50 @@ describe('SharedSectionEditor', () => {
     );
   });
 
+  it('shows placeholder lines for the template content around the section', async () => {
+    const canvasCss = async (section: 'header' | 'footer') => {
+      const { container, unmount } = renderEditor(section);
+
+      await screen.findByTestId('editor');
+      const css = [...container.querySelectorAll('style')]
+        .map((style) => style.textContent)
+        .join('');
+      unmount();
+
+      return css;
+    };
+
+    // Below the header and above the footer, never in the document itself.
+    expect(await canvasCss('header')).toContain(
+      '[data-section-canvas="header"] [data-type="container"]::after{content:"";display:block;',
+    );
+    expect(await canvasCss('footer')).toContain(
+      '[data-section-canvas="footer"] [data-type="container"]::before{content:"";display:block;',
+    );
+    // Spaced from a band by the Content padding, as in the email.
+    expect(await canvasCss('footer')).toContain(
+      `[data-type="container"]:has(> .email-section-band)::before{margin-bottom:${modern.theme_options.cardPadding}px}`,
+    );
+  });
+
+  it('lets a footer band reach the bottom of the card in the canvas', async () => {
+    const { container } = renderEditor('footer');
+
+    await screen.findByTestId('editor');
+    const css = [...container.querySelectorAll('style')]
+      .map((style) => style.textContent)
+      .join('');
+
+    // The editor's empty last line is hidden after the band, and the band
+    // is pulled over the card's bottom padding even with that line there.
+    expect(css).toContain(
+      '.email-section-band + p:last-child:has(> br.ProseMirror-trailingBreak:only-child){display:none}',
+    );
+    expect(css).toMatch(
+      /\.email-section-band:has\(\+ p:last-child > br\.ProseMirror-trailingBreak:only-child\)\{margin-bottom:-\d+px;/,
+    );
+  });
+
   it('asks before leaving with unsaved changes', async () => {
     confirm.mockResolvedValueOnce(false);
     renderEditor();
@@ -290,14 +334,18 @@ describe('SharedSectionEditor', () => {
 });
 
 describe('highlightSharedSection', () => {
-  it('outlines the section and fades the rest', () => {
+  it('fades everything but the section', () => {
     const html =
       '<html><head></head><body><div data-global-email-header="">Store</div></body></html>';
 
     const highlighted = highlightSharedSection(html, 'header');
 
-    expect(highlighted).toContain('[data-global-email-header] {');
-    expect(highlighted).toContain("content: 'Shared header'");
+    expect(highlighted).toContain(
+      ':not([data-global-email-header]) { opacity: .45; }',
+    );
+    // No outline or label covering the email.
+    expect(highlighted).not.toContain('outline');
+    expect(highlighted).not.toContain('content:');
     expect(highlighted.indexOf('<style>')).toBeLessThan(
       highlighted.indexOf('</head>'),
     );
