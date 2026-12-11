@@ -1,28 +1,41 @@
-import { ArrowLeft } from '@medusajs/icons';
+import { ArrowLeft, InformationCircle, SquaresPlus } from '@medusajs/icons';
 import {
   Alert,
   Button,
+  Checkbox,
   Container,
+  DropdownMenu,
   Heading,
+  IconButton,
   Label,
-  Select,
   Skeleton,
   Text,
   toast,
+  usePrompt,
 } from '@medusajs/ui';
 import { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import {
   useEmailDesignConfiguration,
-  useEmailDesignPreview,
   useSaveEmailDesignConfiguration,
 } from '../../hooks/use-email-design-configuration';
+import { useFillHeight } from '../../hooks/use-element-size';
+import { useEmailTemplates } from '../../hooks/use-email-templates';
 import { getApiErrorMessage } from '../../lib/api-error';
+import {
+  countSharedSections,
+  formatTemplateCount,
+} from '../../lib/shared-section-usage';
 import type { EmailTemplateDetail } from '../../lib/types';
 import { resolveSharedEmailSectionHtml } from '../../../lib/shared-email-sections';
-import { extractSharedSectionHtml } from './shared-section-preview';
 import type { SharedEmailSection } from '../../../lib/shared-email-sections';
+import DesignPreview from './design-preview';
+import PillTabs from './pill-tabs';
+import {
+  extractSharedSectionHtml,
+  highlightSharedSection,
+} from './shared-section-preview';
 
 type EditorHandle =
   import('../editor/email-template-editor').EmailTemplateEditorHandle;
@@ -137,55 +150,121 @@ const buildEditorTemplate = (
   default_template: { subject: '', html: defaultHtml(section) },
 });
 
+type SectionContent = { editor_content: unknown; html: string };
+
+const PATTERNS: Record<
+  SharedEmailSection,
+  { id: string; name: string; description: string }[]
+> = {
+  header: [
+    {
+      id: 'store-name',
+      name: 'Store name',
+      description: 'Just the store name.',
+    },
+    {
+      id: 'welcome',
+      name: 'Welcome header',
+      description: 'Store name as a heading with a short welcome line.',
+    },
+  ],
+  footer: [
+    {
+      id: 'thanks',
+      name: 'Thank you',
+      description: 'One line thanking the customer.',
+    },
+    {
+      id: 'contact',
+      name: 'Support footer',
+      description: 'How to get help, signed with the store name.',
+    },
+  ],
+};
+
+const VIEWS = [
+  { value: 'edit', label: 'Edit' },
+  { value: 'preview', label: 'Preview' },
+] as const;
+
+type View = (typeof VIEWS)[number]['value'];
+
+const DESIGN_PATH = '/settings/email/design';
+
+const usageText = (section: SharedEmailSection, count: number | null) => {
+  const where = section === 'header' ? 'top' : 'bottom';
+
+  if (count === null) {
+    return `Shown at the ${where} of templates set to Shared.`;
+  }
+
+  return count === 0
+    ? `Shown at the ${where} of templates set to Shared. None use it yet.`
+    : `Shown at the ${where} of the ${formatTemplateCount(count)} set to Shared.`;
+};
+
 const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
   const navigate = useNavigate();
+  const prompt = usePrompt();
   const design = useEmailDesignConfiguration();
+  const templates = useEmailTemplates();
   const save = useSaveEmailDesignConfiguration();
   const editorRef = useRef<EditorHandle>(null);
+  const [setBody, bodyHeight] = useFillHeight<HTMLDivElement>();
+  const [view, setView] = useState<View>('edit');
+  const [highlight, setHighlight] = useState(true);
   const [isDirty, setIsDirty] = useState(false);
+  const [pattern, setPattern] = useState('');
   const [patternContent, setPatternContent] = useState<Record<
     string,
     unknown
   > | null>(null);
-  const [pattern, setPattern] = useState('');
-  const [liveSectionContent, setLiveSectionContent] = useState<Record<
-    string,
-    unknown
-  > | null>(null);
+  const [liveSectionContent, setLiveSectionContent] =
+    useState<SectionContent | null>(null);
 
-  const currentContent =
-    section === 'header'
-      ? (design.data?.configuration.header_content ?? null)
-      : (design.data?.configuration.footer_content ?? null);
-  const preview = useEmailDesignPreview(
-    'order-placed',
-    design.data
-      ? {
-          theme_options: design.data.configuration.theme_options,
-          [section === 'header' ? 'header_content' : 'footer_content']:
-            liveSectionContent ?? currentContent,
-        }
-      : undefined,
-  );
+  const header = section === 'header';
+  const label = header ? 'Header' : 'Footer';
+  const title = header ? 'Shared header' : 'Shared footer';
+  const contentKey = header ? 'header_content' : 'footer_content';
+  const currentContent = design.data?.configuration[contentKey] ?? null;
   const initialDocument = getEditorDocument(currentContent);
   const editorTemplate = useMemo(
     () => buildEditorTemplate(section, patternContent ?? initialDocument),
     [section, patternContent, initialDocument],
   );
+  const usage = useMemo(
+    () =>
+      templates.data
+        ? countSharedSections(templates.data.templates)[section]
+        : null,
+    [templates.data, section],
+  );
+
+  /** The editor's content as the section is stored. */
+  const readEditor = async (): Promise<SectionContent> => {
+    const body = await editorRef.current?.getBody();
+
+    if (!body) {
+      throw new Error('The editor is still loading.');
+    }
+
+    return {
+      editor_content: body.editor_content,
+      html: extractSharedSectionHtml(body.html_template),
+    };
+  };
 
   const onDirty = () => {
     setIsDirty(true);
-    void editorRef.current?.getBody().then((body) => {
-      setLiveSectionContent({
-        editor_content: body.editor_content,
-        html: extractSharedSectionHtml(body.html_template),
-      });
-    });
+    readEditor()
+      .then(setLiveSectionContent)
+      .catch(() => undefined);
   };
 
-  const usePattern = (value: string) => {
-    setPattern(value);
+  const applyPattern = (value: string) => {
     const document = makeDocument(section, value);
+
+    setPattern(value);
     setPatternContent(document);
     setLiveSectionContent({
       editor_content: document,
@@ -194,31 +273,49 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
     setIsDirty(true);
   };
 
+  const changeView = (next: View) => {
+    if (next === 'preview' && isDirty) {
+      // The latest keystrokes may not have reached the preview content yet.
+      readEditor()
+        .then(setLiveSectionContent)
+        .catch(() => undefined);
+    }
+
+    setView(next);
+  };
+
+  const leave = async () => {
+    if (isDirty) {
+      const confirmed = await prompt({
+        title: 'Discard unsaved changes?',
+        description: `Your ${label.toLowerCase()} changes have not been saved and will be lost if you leave this page.`,
+        confirmText: 'Discard',
+        cancelText: 'Keep editing',
+      });
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    navigate(DESIGN_PATH);
+  };
+
   const saveSection = async () => {
     try {
-      const body = await editorRef.current?.getBody();
+      const sectionContent = await readEditor();
 
-      if (!body) {
-        throw new Error('The editor is still loading.');
-      }
-
-      const sectionContent = {
-        editor_content: body.editor_content,
-        html: extractSharedSectionHtml(body.html_template),
-      };
-      const payload =
-        section === 'header'
-          ? { header_content: sectionContent }
-          : { footer_content: sectionContent };
-
-      save.mutate(payload, {
-        onSuccess: () => {
-          setLiveSectionContent(null);
-          setIsDirty(false);
-          toast.success(`${section === 'header' ? 'Header' : 'Footer'} saved`);
+      save.mutate(
+        { [contentKey]: sectionContent },
+        {
+          onSuccess: () => {
+            setLiveSectionContent(null);
+            setIsDirty(false);
+            toast.success(`${label} saved`);
+          },
+          onError: (error: unknown) => toast.error(getApiErrorMessage(error)),
         },
-        onError: (error: unknown) => toast.error(getApiErrorMessage(error)),
-      });
+      );
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     }
@@ -232,122 +329,174 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
     );
   }
 
-  if (design.isPending || !design.data) {
-    return (
-      <Container>
-        <Skeleton className="h-96 w-full" />
-      </Container>
-    );
-  }
+  const configuration = design.data?.configuration;
+  const previewDraft = configuration
+    ? {
+        ...configuration,
+        [contentKey]: liveSectionContent ?? currentContent,
+      }
+    : null;
 
-  const header = section === 'header';
-  const title = header ? 'Shared header' : 'Shared footer';
-  const previewHtml = preview.data?.preview.html ?? '';
+  const viewTabs = (
+    <PillTabs label="View" value={view} options={VIEWS} onChange={changeView} />
+  );
 
   return (
     <div className="flex flex-col gap-y-3">
       <Container className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-x-3">
-          <Button
+          <IconButton
             size="small"
-            variant="secondary"
-            onClick={() => navigate('/settings/email/design')}
+            variant="transparent"
+            aria-label="Back to Email design"
+            onClick={leave}
           >
             <ArrowLeft />
-            Back
-          </Button>
-          <div className="flex flex-col gap-y-1">
-            <Heading level="h2">{title}</Heading>
+          </IconButton>
+          <div className="flex min-w-0 flex-col">
+            <Heading level="h1">{title}</Heading>
             <Text size="small" className="text-ui-fg-subtle">
-              Edit this shared section once and use it across managed emails.
+              {usageText(section, usage)}
             </Text>
           </div>
         </div>
-        <div className="flex items-center gap-x-3">
-          <Text size="small" className="text-ui-fg-subtle">
+        <div className="flex items-center gap-x-2">
+          <Text
+            size="small"
+            leading="compact"
+            aria-live="polite"
+            className="text-ui-fg-subtle mr-1 flex items-center gap-x-1.5"
+          >
+            {isDirty && (
+              <span
+                aria-hidden="true"
+                className="bg-ui-tag-orange-icon rounded-full"
+                style={{ width: 6, height: 6 }}
+              />
+            )}
             {isDirty ? 'Unsaved changes' : 'All changes saved'}
           </Text>
+          <Button size="small" variant="secondary" onClick={leave}>
+            Cancel
+          </Button>
           <Button
+            size="small"
             disabled={!isDirty || save.isPending}
             isLoading={save.isPending}
             onClick={saveSection}
           >
-            Save {header ? 'header' : 'footer'}
+            Save {label.toLowerCase()}
           </Button>
         </div>
       </Container>
 
-      <div className="grid items-start gap-3 lg:grid-cols-5">
-        <Container className="flex flex-col gap-y-4 lg:col-span-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <Heading level="h2">Content editor</Heading>
-              <Text size="small" className="text-ui-fg-subtle">
-                Only the store name is available as a shared variable.
-              </Text>
-            </div>
-            <div className="w-56">
-              <Label size="small" weight="plus" htmlFor={`${section}-pattern`}>
-                Starting pattern
-              </Label>
-              <Select value={pattern} onValueChange={usePattern}>
-                <Select.Trigger id={`${section}-pattern`}>
-                  <Select.Value placeholder="Choose a pattern" />
-                </Select.Trigger>
-                <Select.Content>
-                  {header ? (
-                    <>
-                      <Select.Item value="store-name">Store name</Select.Item>
-                      <Select.Item value="welcome">Welcome header</Select.Item>
-                    </>
-                  ) : (
-                    <>
-                      <Select.Item value="thanks">Thank you</Select.Item>
-                      <Select.Item value="contact">Support footer</Select.Item>
-                    </>
-                  )}
-                </Select.Content>
-              </Select>
-            </div>
-          </div>
-          <div className="border-ui-border-base overflow-hidden rounded-lg border">
-            <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-              <EmailTemplateEditor
-                key={`${section}-${pattern || 'saved'}`}
-                ref={editorRef}
-                template={editorTemplate}
-                themeOptions={design.data.configuration.theme_options}
-                onDirty={onDirty}
-              />
-            </Suspense>
-          </div>
+      {!configuration || !previewDraft ? (
+        <Container>
+          <Skeleton className="w-full" style={{ height: 480 }} />
         </Container>
-
-        <Container className="flex min-w-0 flex-col gap-y-4 lg:col-span-2 lg:sticky lg:top-4 lg:self-start">
-          <div className="flex flex-col gap-y-1">
-            <Heading level="h2">Full email preview</Heading>
-            <Text size="small" className="text-ui-fg-subtle">
-              The {header ? 'header' : 'footer'} is shown in the order email
-              context.
+      ) : (
+        <Container
+          ref={setBody}
+          aria-label={`${title} editor`}
+          className="flex min-h-0 flex-col overflow-hidden p-0"
+          style={{ height: bodyHeight ?? 720 }}
+        >
+          {/* Kept mounted while previewing, so unsaved edits survive. */}
+          <div
+            className="flex min-h-0 flex-1 flex-col"
+            style={view === 'edit' ? undefined : { display: 'none' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              {viewTabs}
+              <DropdownMenu>
+                <DropdownMenu.Trigger asChild>
+                  <Button size="small" variant="secondary">
+                    <SquaresPlus />
+                    Start from pattern
+                  </Button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Content align="end" style={{ width: 300 }}>
+                  {PATTERNS[section].map((option) => (
+                    <DropdownMenu.Item
+                      key={option.id}
+                      onClick={() => applyPattern(option.id)}
+                      className="flex flex-col items-start"
+                    >
+                      <span>{option.name}</span>
+                      <span className="text-ui-fg-subtle">
+                        {option.description}
+                      </span>
+                    </DropdownMenu.Item>
+                  ))}
+                  <DropdownMenu.Separator />
+                  <Text
+                    size="xsmall"
+                    leading="compact"
+                    className="text-ui-fg-subtle px-2 py-1.5"
+                  >
+                    Choosing a pattern replaces the current content.
+                  </Text>
+                </DropdownMenu.Content>
+              </DropdownMenu>
+            </div>
+            <div className="min-h-0 flex-1 border-t">
+              <Suspense fallback={<Skeleton className="h-full w-full" />}>
+                <EmailTemplateEditor
+                  key={`${section}-${pattern || 'saved'}`}
+                  ref={editorRef}
+                  template={editorTemplate}
+                  themeOptions={configuration.theme_options}
+                  onDirty={onDirty}
+                  fill
+                />
+              </Suspense>
+            </div>
+            <Text
+              size="xsmall"
+              leading="compact"
+              className="text-ui-fg-subtle flex items-center gap-x-2 border-t px-4 py-2.5"
+            >
+              <InformationCircle aria-hidden="true" />
+              <span>
+                Type <kbd className="txt-compact-xsmall-plus">/</kbd> to add
+                blocks or the store name. Select text to format it.
+              </span>
             </Text>
           </div>
-          {preview.isPending && <Skeleton className="h-[620px] w-full" />}
-          {preview.isError && (
-            <Alert variant="error">{getApiErrorMessage(preview.error)}</Alert>
-          )}
-          {previewHtml && (
-            <iframe
-              title={`${title} in order email preview`}
-              srcDoc={previewHtml}
-              sandbox=""
-              className="bg-ui-bg-base border-ui-border-base h-[620px] w-full rounded-lg border"
+
+          {view === 'preview' && (
+            <DesignPreview
+              draft={previewDraft}
+              label="Template"
+              leading={viewTabs}
+              className="min-h-0 flex-1"
+              transformHtml={
+                highlight
+                  ? (html) => highlightSharedSection(html, section)
+                  : undefined
+              }
+              controls={
+                <div className="flex items-center gap-x-2">
+                  <Checkbox
+                    id={`email-${section}-highlight`}
+                    checked={highlight}
+                    onCheckedChange={(checked) =>
+                      setHighlight(checked === true)
+                    }
+                  />
+                  <Label
+                    size="small"
+                    htmlFor={`email-${section}-highlight`}
+                    className="text-ui-fg-subtle"
+                  >
+                    Highlight {label.toLowerCase()}
+                  </Label>
+                </div>
+              }
             />
           )}
-          {!preview.isPending && !preview.isError && !previewHtml && (
-            <Alert variant="warning">The email preview is not available.</Alert>
-          )}
         </Container>
-      </div>
+      )}
     </div>
   );
 };
