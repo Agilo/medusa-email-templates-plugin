@@ -11,7 +11,13 @@ import {
 // importing those too would duplicate their rules.
 import '@react-email/editor/themes/default.css';
 import { EditorContent, EditorContext, useEditor } from '@tiptap/react';
-import { forwardRef, useImperativeHandle, useMemo, type FC } from 'react';
+import {
+  forwardRef,
+  useImperativeHandle,
+  useMemo,
+  type FC,
+  type ReactNode,
+} from 'react';
 
 import { createEmailThemeStyles } from '../../../lib/rendering/email-theme';
 import { EMAIL_DESIGN } from '../../../lib/events/built-in/default-templates/design';
@@ -30,6 +36,7 @@ import { VariableBubbleMenu } from './variable-bubble-menu';
 import { VariableInspector } from './variable-inspector';
 import { VariableNode } from './variable-node';
 import { variableSlashCommand } from './variable-slash-command';
+import { withoutStoredTheme } from './without-stored-theme';
 
 export type EmailTemplateBody = {
   html_template: string;
@@ -39,6 +46,10 @@ export type EmailTemplateBody = {
 export type EmailTemplateEditorHandle = {
   getBody: () => Promise<EmailTemplateBody>;
   resetSelectedStyles: () => void;
+  /** Replaces the document with a changed copy; counts as an edit. */
+  updateDocument: (
+    change: (document: Record<string, unknown>) => Record<string, unknown>,
+  ) => void;
 };
 
 type EmailTemplateEditorProps = {
@@ -47,6 +58,12 @@ type EmailTemplateEditorProps = {
   themeOptions?: EmailDesignThemeOptions;
   /** Fill the parent's height, scrolling the canvas instead of growing. */
   fill?: boolean;
+  /**
+   * Shown in place of the Inspector's document panel (page background and
+   * email card), for content that only fills part of an email, such as a
+   * shared header. Those styles belong to the whole email.
+   */
+  documentNote?: ReactNode;
 };
 
 /**
@@ -119,7 +136,7 @@ const CANVAS_CLASS = [
 const EmailTemplateEditor = forwardRef<
   EmailTemplateEditorHandle,
   EmailTemplateEditorProps
->(({ template, onDirty, themeOptions, fill = false }, ref) => {
+>(({ template, onDirty, themeOptions, fill = false, documentNote }, ref) => {
   const extensions = useMemo(
     () => [
       /*
@@ -155,7 +172,7 @@ const EmailTemplateEditor = forwardRef<
 
   const content = useMemo(() => {
     if (template.editor_content) {
-      return template.editor_content;
+      return withoutStoredTheme(template.editor_content);
     }
 
     try {
@@ -214,6 +231,12 @@ const EmailTemplateEditor = forwardRef<
         commands.unsetStyle?.();
         editor.commands.updateAttributes('variable', { style: '' });
       },
+      updateDocument: (change) => {
+        editor.commands.setContent(
+          change(editor.getJSON() as Record<string, unknown>),
+          { emitUpdate: true },
+        );
+      },
     }),
     [editor],
   );
@@ -245,7 +268,11 @@ const EmailTemplateEditor = forwardRef<
 
         <Inspector.Root className={INSPECTOR_CLASS}>
           <InspectorBreadcrumb />
-          <Inspector.Document />
+          {documentNote ? (
+            <Inspector.Document>{() => documentNote}</Inspector.Document>
+          ) : (
+            <Inspector.Document />
+          )}
           <VariableInspector variables={template.variables} />
           <LinkTextInspector variables={template.variables} />
         </Inspector.Root>

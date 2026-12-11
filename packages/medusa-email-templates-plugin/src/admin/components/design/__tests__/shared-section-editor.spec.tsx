@@ -1,7 +1,7 @@
 import { toast } from '@medusajs/ui';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { forwardRef, useImperativeHandle } from 'react';
+import { forwardRef, useImperativeHandle, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BUILT_IN_EMAIL_DESIGN_PRESETS } from '../../../../lib/email-design-presets';
@@ -39,6 +39,7 @@ vi.mock('@medusajs/ui', async () => {
 
 // The real editor is React Email; a stand-in shows its document and edits.
 const EDITED_DOCUMENT = { type: 'doc', content: [{ type: 'paragraph' }] };
+const updatedDocuments: Record<string, unknown>[] = [];
 
 vi.mock('../../editor/email-template-editor', () => ({
   default: forwardRef(
@@ -46,7 +47,12 @@ vi.mock('../../editor/email-template-editor', () => ({
       {
         template,
         onDirty,
-      }: { template: EmailTemplateDetail; onDirty: () => void },
+        documentNote,
+      }: {
+        template: EmailTemplateDetail;
+        onDirty: () => void;
+        documentNote?: ReactNode;
+      },
       ref,
     ) => {
       useImperativeHandle(ref, () => ({
@@ -55,6 +61,14 @@ vi.mock('../../editor/email-template-editor', () => ({
           html_template:
             '<table data-card=""><tbody><tr><td><p>Edited</p></td></tr></tbody></table>',
         }),
+        updateDocument: (
+          change: (
+            document: Record<string, unknown>,
+          ) => Record<string, unknown>,
+        ) => {
+          updatedDocuments.push(change(EDITED_DOCUMENT));
+          onDirty();
+        },
       }));
 
       return (
@@ -63,6 +77,7 @@ vi.mock('../../editor/email-template-editor', () => ({
           <button type="button" onClick={onDirty}>
             Type in editor
           </button>
+          <aside>{documentNote}</aside>
         </div>
       );
     },
@@ -99,6 +114,7 @@ const renderEditor = () => {
 describe('SharedSectionEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    updatedDocuments.length = 0;
     fetchMock.mockImplementation(async (input, init) => {
       const path = String(input);
 
@@ -184,6 +200,57 @@ describe('SharedSectionEditor', () => {
       await screen.findByText(/Thank you for being part of our community/),
     ).toBeInTheDocument();
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+
+  it('gives the header a full-width background of its own', async () => {
+    renderEditor();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Add background' }),
+    );
+
+    expect(screen.getByLabelText('Color')).toHaveValue(
+      modern.theme_options.pageBackground.toLowerCase(),
+    );
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    expect(updatedDocuments[updatedDocuments.length - 1]).toEqual({
+      type: 'doc',
+      content: [
+        {
+          type: 'section',
+          attrs: {
+            style: `background-color:${modern.theme_options.pageBackground};padding:24px`,
+            class: 'email-section-band',
+          },
+          content: EDITED_DOCUMENT.content,
+        },
+      ],
+    });
+    // A band takes the card's corners, so it has no radius of its own.
+    expect(screen.queryByLabelText('Corner radius')).toBeNull();
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Full width' }));
+
+    expect(screen.getByLabelText('Corner radius')).toHaveValue(8);
+    expect(updatedDocuments[updatedDocuments.length - 1]).toEqual({
+      type: 'doc',
+      content: [
+        {
+          type: 'section',
+          attrs: {
+            style: `background-color:${modern.theme_options.pageBackground};padding:24px;border-radius:8px`,
+          },
+          content: EDITED_DOCUMENT.content,
+        },
+      ],
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+    expect(screen.queryByLabelText('Color')).toBeNull();
+    expect(updatedDocuments[updatedDocuments.length - 1]).toEqual(
+      EDITED_DOCUMENT,
+    );
   });
 
   it('asks before leaving with unsaved changes', async () => {

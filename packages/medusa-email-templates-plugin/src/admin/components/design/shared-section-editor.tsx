@@ -9,6 +9,7 @@ import {
   IconButton,
   Label,
   Skeleton,
+  Switch,
   Text,
   toast,
   usePrompt,
@@ -29,9 +30,19 @@ import {
 } from '../../lib/shared-section-usage';
 import type { EmailTemplateDetail } from '../../lib/types';
 import { resolveSharedEmailSectionHtml } from '../../../lib/shared-email-sections';
-import type { SharedEmailSection } from '../../../lib/shared-email-sections';
+import {
+  SECTION_BAND_CLASS,
+  type SharedEmailSection,
+} from '../../../lib/shared-email-sections';
+import { ColorField, NumberField } from './design-fields';
 import DesignPreview from './design-preview';
 import PillTabs from './pill-tabs';
+import {
+  DEFAULT_SECTION_BACKGROUND,
+  getSectionBackground,
+  setSectionBackground,
+  type SectionBackground,
+} from './section-background';
 import {
   extractSharedSectionHtml,
   highlightSharedSection,
@@ -191,6 +202,23 @@ type View = (typeof VIEWS)[number]['value'];
 
 const DESIGN_PATH = '/settings/email/design';
 
+/**
+ * Shows a band in the editor as the email will: across the card's padding,
+ * to its edges, with the card's outer corners.
+ */
+const bandCanvasCss = (
+  section: SharedEmailSection,
+  theme: { cardPadding: number; cardRadius: number },
+): string => {
+  const band = `[data-section-canvas="${section}"] [data-type="container"] > .${SECTION_BAND_CLASS}`;
+  const padding = `${theme.cardPadding}px`;
+  const radius = `${theme.cardRadius}px`;
+
+  return section === 'header'
+    ? `${band}:first-child{margin:-${padding} -${padding} 0;border-radius:${radius} ${radius} 0 0}`
+    : `${band}{margin-left:-${padding};margin-right:-${padding}}${band}:last-child{margin-bottom:-${padding};border-radius:0 0 ${radius} ${radius}}`;
+};
+
 const usageText = (section: SharedEmailSection, count: number | null) => {
   const where = section === 'header' ? 'top' : 'bottom';
 
@@ -221,6 +249,10 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
   > | null>(null);
   const [liveSectionContent, setLiveSectionContent] =
     useState<SectionContent | null>(null);
+  // Undefined until changed here: until then it is read from the document.
+  const [backgroundEdit, setBackgroundEdit] = useState<
+    SectionBackground | null | undefined
+  >(undefined);
 
   const header = section === 'header';
   const label = header ? 'Header' : 'Footer';
@@ -232,6 +264,10 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
     () => buildEditorTemplate(section, patternContent ?? initialDocument),
     [section, patternContent, initialDocument],
   );
+  const background =
+    backgroundEdit !== undefined
+      ? backgroundEdit
+      : getSectionBackground(patternContent ?? initialDocument);
   const usage = useMemo(
     () =>
       templates.data
@@ -261,8 +297,20 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
       .catch(() => undefined);
   };
 
+  const changeBackground = (next: SectionBackground | null) => {
+    setBackgroundEdit(next);
+    // An edit like any other: the editor reports it, which marks the page dirty.
+    editorRef.current?.updateDocument((document) =>
+      setSectionBackground(document, next),
+    );
+  };
+
   const applyPattern = (value: string) => {
-    const document = makeDocument(section, value);
+    // A pattern replaces the content, not the background.
+    const document = setSectionBackground(
+      makeDocument(section, value),
+      background,
+    );
 
     setPattern(value);
     setPatternContent(document);
@@ -439,7 +487,13 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
                 </DropdownMenu.Content>
               </DropdownMenu>
             </div>
-            <div className="min-h-0 flex-1 border-t">
+            <div
+              className="min-h-0 flex-1 border-t"
+              data-section-canvas={section}
+            >
+              <style>
+                {bandCanvasCss(section, configuration.theme_options)}
+              </style>
               <Suspense fallback={<Skeleton className="h-full w-full" />}>
                 <EmailTemplateEditor
                   key={`${section}-${pattern || 'saved'}`}
@@ -448,6 +502,123 @@ const SharedSectionEditor = ({ section }: { section: SharedEmailSection }) => {
                   themeOptions={configuration.theme_options}
                   onDirty={onDirty}
                   fill
+                  documentNote={
+                    <div className="flex flex-col gap-y-3">
+                      <Text size="small" className="text-ui-fg-subtle">
+                        Select a block to change its alignment and spacing.
+                      </Text>
+                      <div className="flex flex-col gap-y-3 border-t pt-3">
+                        <div className="flex items-center justify-between gap-x-2">
+                          <Text size="small" leading="compact" weight="plus">
+                            Background
+                          </Text>
+                          {background && (
+                            <Button
+                              size="small"
+                              variant="transparent"
+                              onClick={() => changeBackground(null)}
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </div>
+                        {background ? (
+                          <>
+                            <ColorField
+                              id={`email-${section}-background`}
+                              label="Color"
+                              value={background.color}
+                              onChange={(color) =>
+                                changeBackground({ ...background, color })
+                              }
+                            />
+                            <NumberField
+                              id={`email-${section}-background-padding`}
+                              label="Padding"
+                              value={background.padding}
+                              min={0}
+                              max={64}
+                              onChange={(padding) =>
+                                changeBackground({ ...background, padding })
+                              }
+                            />
+                            <div className="flex items-start justify-between gap-x-3">
+                              <div className="flex flex-col">
+                                <Label
+                                  htmlFor={`email-${section}-background-full-width`}
+                                  size="small"
+                                  weight="plus"
+                                >
+                                  Full width
+                                </Label>
+                                <Text
+                                  size="xsmall"
+                                  className="text-ui-fg-subtle"
+                                >
+                                  {background.fullWidth
+                                    ? 'Reaches the edges of the email card.'
+                                    : 'Sits inside the content padding.'}
+                                </Text>
+                              </div>
+                              <Switch
+                                id={`email-${section}-background-full-width`}
+                                checked={background.fullWidth}
+                                onCheckedChange={(fullWidth) =>
+                                  changeBackground({ ...background, fullWidth })
+                                }
+                              />
+                            </div>
+                            {!background.fullWidth && (
+                              <NumberField
+                                id={`email-${section}-background-radius`}
+                                label="Corner radius"
+                                value={background.radius}
+                                min={0}
+                                max={32}
+                                onChange={(radius) =>
+                                  changeBackground({ ...background, radius })
+                                }
+                              />
+                            )}
+                          </>
+                        ) : (
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            className="self-start"
+                            onClick={() =>
+                              changeBackground({
+                                color:
+                                  configuration.theme_options.pageBackground,
+                                ...DEFAULT_SECTION_BACKGROUND,
+                              })
+                            }
+                          >
+                            Add background
+                          </Button>
+                        )}
+                      </div>
+                      <div className="bg-ui-bg-subtle shadow-borders-base flex flex-col items-start gap-y-1 rounded-lg p-3">
+                        <Text size="small" leading="compact" weight="plus">
+                          Styled by Email design
+                        </Text>
+                        <Text size="small" className="text-ui-fg-subtle">
+                          The page, email card, colors and fonts come from the
+                          shared design, so the {label.toLowerCase()} always
+                          matches your templates.
+                        </Text>
+                        <Button
+                          size="small"
+                          variant="transparent"
+                          className="mt-1"
+                          style={{ marginLeft: -8 }}
+                          onClick={leave}
+                        >
+                          Open Email design
+                        </Button>
+                      </div>
+                    </div>
+                  }
                 />
               </Suspense>
             </div>
