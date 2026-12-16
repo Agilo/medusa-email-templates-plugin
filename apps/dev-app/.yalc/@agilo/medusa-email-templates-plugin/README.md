@@ -14,12 +14,12 @@ Edit transactional emails and manage delivery from Medusa Admin. The plugin incl
 
 Medusa Cloud, Resend, and Mailgun are included as delivery providers. One provider sends each email; the others keep their settings. In development, you can select Local Preview to write the rendered email to a local file instead.
 
-| Provider     | Setup in Admin                                                                                                      | Availability                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Medusa Cloud | Choose **Use**. Credentials are managed by your Medusa Cloud project.                                               | Requires an application running on Medusa Cloud with its email configuration injected. Unavailable in local development. |
-| Resend       | Enter a sender address, an optional reply-to address, and an API credential.                                        | Requires a Resend account and a key with sending access.                                                                 |
-| Mailgun      | Enter a sending domain, its US or EU region, a sender address, an optional reply-to address, and an API credential. | Requires a Mailgun account. A Domain Sending Key is sufficient; the plugin only calls the send endpoint.                 |
-| Local Preview | Choose **Use** in development. No credentials are needed.                        | Available only when `NODE_ENV=development`. Sends are written as local HTML preview files instead of being delivered. |
+| Provider      | Setup in Admin                                                                                                      | Availability                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Medusa Cloud  | Choose **Use**. Credentials are managed by your Medusa Cloud project.                                               | Requires an application running on Medusa Cloud with its email configuration injected. Unavailable in local development. |
+| Resend        | Enter a sender address, an optional reply-to address, and an API credential.                                        | Requires a Resend account and a key with sending access.                                                                 |
+| Mailgun       | Enter a sending domain, its US or EU region, a sender address, an optional reply-to address, and an API credential. | Requires a Mailgun account. A Domain Sending Key is sufficient; the plugin only calls the send endpoint.                 |
+| Local Preview | Choose **Use** in development. No credentials are needed.                                                           | Available only when `NODE_ENV=development`. Sends are written as local HTML preview files instead of being delivered.    |
 
 With **Local Preview** selected, the plugin logs a `file://` URL for each email in the Medusa server output. Open the URL in a browser or with your operating system's file opener. The preview file is written to the system temporary directory. The transport does not launch a browser or iOS Simulator automatically and is unavailable outside development.
 
@@ -49,6 +49,14 @@ Open a template from **Settings → Email** to edit its subject and body. The ed
 Save your changes, check a test email in your inbox, then enable the template. Test sends work while a template is disabled, so you can review it before it handles live events.
 
 Templates use [Liquid](https://liquidjs.com) for dynamic content. The plugin validates syntax when saving and generates a plain-text body from the rendered HTML when no separate text template is set.
+
+### Global email design
+
+Open **Settings → Email → Global Design** to select a built-in or application preset and adjust shared colors, typography, spacing, buttons, and the shared header and footer. New managed templates inherit the shared theme. In each template, choose **Shared**, **Hidden**, or **Custom** separately for its header and footer. Preview and test send use the current editor selections, including unsaved custom sections.
+
+Existing customized HTML is preserved when the plugin is upgraded. Its shared header and footer start as hidden so the email keeps its previous appearance. To migrate one, open it in the editor, choose **Shared** for the header or footer you want to adopt, and preview the result before saving. Local inline styles remain overrides; resetting a selected block's style lets it inherit the shared theme again. Explicit text templates are kept; otherwise the plain-text body is generated from the final composed HTML.
+
+Preview, test send, and production delivery use the same template composition and Liquid rendering path. Built-in and developer-defined email events support Liquid variables and repeating content. The generated email keeps its table-based layout and inline CSS for mail-client compatibility. Review important campaigns in Gmail, Outlook, and Apple Mail at desktop and mobile widths; browser preview alone cannot guarantee identical rendering in every client.
 
 ## Built-in emails
 
@@ -162,6 +170,67 @@ Use `defineEmailEvent` to register an event's template, recipient, context, and 
 Event definitions can include snippets for the editor's slash menu. Typed variables support money and date formatting, URL selection, and lists with repeating content. The registry also exports `repeat()` and `columns()` helpers for default template layouts.
 
 Use `registerEmailTransport` with an implementation of `EmailTransport` to add another delivery provider while keeping existing templates and event definitions.
+
+### Email design presets
+
+Add application presets in the plugin options in `medusa-config.ts`. Built-in presets are always included; custom IDs must be unique. A preset's theme options are the starting values used when it is selected. The optional header and footer documents use the same Tiptap JSON format stored by the email editor.
+
+```typescript
+import { defineConfig } from '@medusajs/framework/utils';
+import type { EmailDesignPreset } from '@agilo/medusa-email-templates-plugin/registry';
+
+const seasonalPreset: EmailDesignPreset = {
+  id: 'seasonal',
+  name: 'Seasonal',
+  description: 'Warm colors and generous spacing.',
+  theme_options: {
+    pageBackground: '#f5f1e9',
+    cardBackground: '#fffdf8',
+    textColor: '#29251f',
+    mutedColor: '#746c60',
+    accentColor: '#8f4e3b',
+    borderColor: '#d5c9b8',
+    buttonBackground: '#8f4e3b',
+    buttonTextColor: '#ffffff',
+    dividerColor: '#d5c9b8',
+    cardWidth: 600,
+    cardRadius: 12,
+    cardPadding: 32,
+    pageGutter: 16,
+    sectionSpacing: 28,
+    paragraphSpacing: 16,
+    headingFontSize: 28,
+    bodyFontSize: 16,
+    headingFontWeight: 700,
+    bodyFontWeight: 400,
+    lineHeight: 1.5,
+    buttonStyle: 'solid',
+    buttonRadius: 8,
+    linkStyle: 'underline',
+    dividerStyle: 'solid',
+    dividerThickness: 1,
+    fontFamily: "Georgia,'Times New Roman',serif",
+  },
+  preview: {
+    heading: 'A note about your order',
+    body: 'A seasonal starting point for store emails.',
+    button: 'View order',
+  },
+};
+
+export default defineConfig({
+  plugins: [
+    {
+      resolve: '@agilo/medusa-email-templates-plugin',
+      options: { email_design_presets: [seasonalPreset] },
+    },
+  ],
+});
+```
+
+The Admin design endpoint returns the built-in and custom presets together with the saved configuration. Selecting a different preset applies its theme defaults and starter sections while leaving individual email templates untouched.
+
+Application presets are registered in `medusa-config.ts` at startup. Give each custom preset a unique lowercase ID, provide complete `theme_options` and preview copy, and optionally include starter header and footer documents. The Admin preset list combines application presets with built-in presets; saving a preset only changes the shared design configuration.
 
 ## Compatibility
 

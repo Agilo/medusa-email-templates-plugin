@@ -21,7 +21,7 @@ __metadata:
 
 "@agilo/medusa-email-templates-plugin@file:.yalc/@agilo/medusa-email-templates-plugin::locator=dev-app%40workspace%3A.":
   version: 1.0.0-beta.0
-  resolution: "@agilo/medusa-email-templates-plugin@file:.yalc/@agilo/medusa-email-templates-plugin#.yalc/@agilo/medusa-email-templates-plugin::hash=8d22f4&locator=dev-app%40workspace%3A."
+  resolution: "@agilo/medusa-email-templates-plugin@file:.yalc/@agilo/medusa-email-templates-plugin#.yalc/@agilo/medusa-email-templates-plugin::hash=c23374&locator=dev-app%40workspace%3A."
   dependencies:
     "@react-email/editor": "npm:1.7.7"
     "@tiptap/pm": "npm:^3.17.1"
@@ -37,7 +37,7 @@ __metadata:
     "@medusajs/js-sdk": ^2.22.7
     "@medusajs/medusa": ^2.22.7
     "@medusajs/ui": ^4.2.14
-  checksum: 10c0/b904268e60aca4c42a28a90964ef0daa695ccf8a77138da5070e8aee7f04aef576409fe2cd27e38919fb323ec8ce7f904eff7aa6a5d4a11ac3dc7d8f237983f6
+  checksum: 10c0/fb9c2a5573713a42fa7bf02f57e78fddd3f5f8cca1d7fc37f8408a79c6ec0ab05774d789f629543e734f99b8f23771e6aab28181980684a243f3e0758402c622
   languageName: node
   linkType: hard
 
