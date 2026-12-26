@@ -4,7 +4,7 @@
 [![npm license](https://img.shields.io/npm/l/@agilo/medusa-email-templates-plugin)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-24%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
-Edit transactional emails and manage delivery from Medusa Admin. The plugin includes a visual editor, ready-to-edit emails, three built-in delivery providers (Medusa Cloud, Resend, and Mailgun), and a local preview transport for development.
+Edit transactional emails and manage delivery from Medusa Admin. The plugin includes a visual editor, ready-to-edit emails, four built-in delivery providers (Medusa Cloud, Resend, Mailgun, and MailChannels), and a local preview transport for development.
 
 ![Order confirmation email delivered to Gmail](assets/screenshots/email-in-gmail-padded.png)
 
@@ -12,14 +12,17 @@ Edit transactional emails and manage delivery from Medusa Admin. The plugin incl
 
 ## Choose a provider
 
-Medusa Cloud, Resend, and Mailgun are included as delivery providers. One provider sends each email; the others keep their settings. In development, you can select Local Preview to write the rendered email to a local file instead.
+Medusa Cloud, Resend, Mailgun, and MailChannels are included as delivery providers. One provider sends each email; the others keep their settings. In development, you can select Local Preview to write the rendered email to a local file instead.
 
 | Provider      | Setup in Admin                                                                                                      | Availability                                                                                                             |
 | ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Medusa Cloud  | Choose **Use**. Credentials are managed by your Medusa Cloud project.                                               | Requires an application running on Medusa Cloud with its email configuration injected. Unavailable in local development. |
 | Resend        | Enter a sender address, an optional reply-to address, and an API credential.                                        | Requires a Resend account and a key with sending access.                                                                 |
 | Mailgun       | Enter a sending domain, its US or EU region, a sender address, an optional reply-to address, and an API credential. | Requires a Mailgun account. A Domain Sending Key is sufficient; the plugin only calls the send endpoint.                 |
+| MailChannels  | Enter a sender address, an optional reply-to address, and an API credential.                                        | Requires an API key with the `api` scope and an authorized sending domain.                                               |
 | Local Preview | Choose **Use** in development. No credentials are needed.                                                           | Available only when `NODE_ENV=development`. Sends are written as local HTML preview files instead of being delivered.    |
+
+For MailChannels, follow the [Email API setup guide](https://docs.mailchannels.com/email-api/overview) to configure SPF and Domain Lockdown for your sending domain. Store your key in `MAILCHANNELS_API_KEY` on the server and enter that variable name in Admin, or use the encrypted stored key option.
 
 With **Local Preview** selected, the plugin logs a `file://` URL for each email in the Medusa server output. Open the URL in a browser or with your operating system's file opener. The preview file is written to the system temporary directory. The transport does not launch a browser or iOS Simulator automatically and is unavailable outside development.
 
@@ -29,7 +32,7 @@ When using this repository's dev app through `yarn project:dev`, its output rewr
 
 To start sending:
 
-1. Open the provider's row menu and choose **Configure**. For Resend or Mailgun, fill in the sender and credential fields, then choose **Save & activate**.
+1. Open the provider's row menu and choose **Configure**. For Resend, Mailgun, or MailChannels, fill in the sender and credential fields, then choose **Save & activate**.
 2. Use **Send test** from a delivery provider's row menu to check delivery to your own inbox. For Local Preview, **Send test** creates a preview file; its recipient is shown in the preview only.
 3. To switch to an available provider later, choose **Use** from its row menu.
 
@@ -116,7 +119,7 @@ Open **Settings → Email** in Medusa Admin to configure delivery. Templates sta
 
 ## Security and credentials
 
-Resend and Mailgun support two credential sources. Choose one in the provider configuration drawer:
+Resend, Mailgun, and MailChannels support two credential sources. Choose one in the provider configuration drawer:
 
 | Source               | How it works                                                                                                                               |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

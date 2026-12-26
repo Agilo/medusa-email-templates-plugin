@@ -1,7 +1,7 @@
 {
   "name": "@agilo/medusa-email-templates-plugin",
   "version": "1.0.0-beta.0",
-  "description": "Manage transactional email templates from Medusa Admin and send them through Medusa Cloud, Resend or Mailgun.",
+  "description": "Manage transactional email templates from Medusa Admin and send them through Medusa Cloud, Resend, Mailgun or MailChannels.",
   "author": "Agilo (https://agilo.com)",
   "license": "MIT",
   "homepage": "https://github.com/Agilo/medusa-email-templates-plugin#readme",
@@ -46,7 +46,8 @@
     "email-templates",
     "notification",
     "resend",
-    "mailgun"
+    "mailgun",
+    "mailchannels"
   ],
   "scripts": {
     "build": "yarn plugin:build",
@@ -129,6 +130,7 @@
     "@tiptap/react": "^3.17.1",
     "html-to-text": "^9.0.5",
     "liquidjs": "^10.29.0",
+    "mailchannels-sdk": "1.8.0",
     "preview-email": "^3.4.0",
     "resend": "6.28.0"
   }

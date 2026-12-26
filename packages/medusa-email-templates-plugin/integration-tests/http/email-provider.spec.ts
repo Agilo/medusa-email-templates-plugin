@@ -98,6 +98,12 @@ pluginIntegrationSuite(({ api, getContainer }) => {
           }),
           expect.objectContaining({ id: 'mailgun', selected: false }),
           expect.objectContaining({
+            id: 'mailchannels',
+            selected: false,
+            available: false,
+            credential_sources: ['environment', 'encrypted_database'],
+          }),
+          expect.objectContaining({
             id: 'medusa-cloud',
             available: false,
             credential_sources: ['managed'],
@@ -356,6 +362,58 @@ pluginIntegrationSuite(({ api, getContainer }) => {
         code: 'email_provider_not_ready',
         message: expect.stringContaining('No email provider is selected'),
       });
+    });
+
+    it('configures MailChannels and sends a test through its SDK', async () => {
+      const headers = await createAdminHeaders(getContainer());
+      const body = {
+        transport_id: 'mailchannels',
+        config: { from_address: 'Shop <shop@example.com>' },
+        credential: { source: 'encrypted_database', api_key: STORED_API_KEY },
+      };
+      const invalid = await api
+        .post('/admin/email/provider', { ...body, config: {} }, { headers })
+        .catch(catchResponse);
+      expect(invalid.status).toEqual(400);
+      const saved = await api.post('/admin/email/provider', body, { headers });
+      expect(saved.data.provider.selected_transport_id).toEqual('mailchannels');
+      expect(JSON.stringify(saved.data)).not.toContain(STORED_API_KEY);
+
+      const originalFetch = globalThis.fetch;
+      const spy = jest
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation((input, init) => {
+          const url = new URL(String(input));
+          if (url.hostname === 'api.mailchannels.net') {
+            return originalFetch(capture.url + url.pathname, init);
+          }
+          return originalFetch(input, init);
+        });
+      try {
+        capture.respondWith(202, {
+          results: [{ index: 0, message_id: 'mc_test', status: 'sent' }],
+        });
+        const res = await api.post(
+          '/admin/email/provider/send-test',
+          { to: 'me@example.com' },
+          { headers },
+        );
+        expect(res.data.result).toMatchObject({
+          external_id: 'mc_test',
+          transport_id: 'mailchannels',
+        });
+        expect(capture.requests).toHaveLength(1);
+        expect(capture.requests[0].url).toEqual('/tx/v1/send');
+        expect(capture.requests[0].headers['x-api-key']).toEqual(
+          STORED_API_KEY,
+        );
+        expect(capture.requests[0].json()).toMatchObject({
+          from: { name: 'Shop', email: 'shop@example.com' },
+          personalizations: [{ to: [{ email: 'me@example.com' }] }],
+        });
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('sends a test email through the selected transport', async () => {
