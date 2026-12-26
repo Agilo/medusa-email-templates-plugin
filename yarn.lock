@@ -65,6 +65,7 @@ __metadata:
     jsdom: "npm:^30.0.1"
     jsonwebtoken: "npm:^9.0.3"
     liquidjs: "npm:^10.29.0"
+    mailchannels-sdk: "npm:1.8.0"
     neostandard: "npm:^0.14.1"
     patch-package: "npm:^8.0.1"
     pg-god: "npm:^1.0.12"
@@ -14444,6 +14445,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"mailchannels-sdk@npm:1.8.0":
+  version: 1.8.0
+  resolution: "mailchannels-sdk@npm:1.8.0"
+  dependencies:
+    citty: "npm:^0.2.2"
+    mime: "npm:^4.1.1"
+    ofetch: "npm:^2.0.0-alpha.3"
+  bin:
+    mailchannels: ./dist/cli/index.mjs
+    mailchannels-sdk: ./dist/cli/index.mjs
+  checksum: 10c0/f667c2cfb9f35418a982dd4f843aab014077a53bd1986cb2195a772746b1f096d7a5abd91644c2ec526fd9ca4b19a720b8a9c619dafbc9f45f4d38beb23e7a33
+  languageName: node
+  linkType: hard
+
 "mailparser@npm:3.14.2":
   version: 3.14.2
   resolution: "mailparser@npm:3.14.2"
@@ -14621,6 +14636,15 @@ __metadata:
   bin:
     mime: cli.js
   checksum: 10c0/b92cd0adc44888c7135a185bfd0dddc42c32606401c72896a842ae15da71eb88858f17669af41e498b463cd7eb998f7b48939a25b08374c7924a9c8a6f8a81b0
+  languageName: node
+  linkType: hard
+
+"mime@npm:^4.1.1":
+  version: 4.1.2
+  resolution: "mime@npm:4.1.2"
+  bin:
+    mime: bin/cli.js
+  checksum: 10c0/fb135a0a9b6350d823fa04400816fbe164085bcd1f7b116d88e3659c2cebe08d38d33603b46a3793a2ebd44569e0aa43189c383f6f90371c19d5f0daf309e90a
   languageName: node
   linkType: hard
 
@@ -15167,6 +15191,13 @@ __metadata:
   version: 3.0.0
   resolution: "obug@npm:3.0.0"
   checksum: 10c0/985625b70ea05a39956da94f406040a0c7d27b1699a14af87b1ea75cba915b5957b75c4acdaccaefa2a86eaf40fc968bc00f6c28755a91496fc91a92b1513b38
+  languageName: node
+  linkType: hard
+
+"ofetch@npm:^2.0.0-alpha.3":
+  version: 2.0.0-alpha.3
+  resolution: "ofetch@npm:2.0.0-alpha.3"
+  checksum: 10c0/d2b2529980d49c33a647c54cc37fde7a55601ed81c1ec53863c323d292704c84811a902df9840aeb09eb917eadc82996c15d25013002dde84dcdd6f98bb21d0d
   languageName: node
   linkType: hard
 

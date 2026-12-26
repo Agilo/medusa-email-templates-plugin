@@ -240,7 +240,7 @@ const TransportDrawer = ({
                     id="env-var-name"
                     value={envVarName}
                     onChange={(event) => setEnvVarName(event.target.value)}
-                    placeholder="RESEND_API_KEY"
+                    placeholder={`${transport.id.toUpperCase()}_API_KEY`}
                   />
                 </div>
               ) : (

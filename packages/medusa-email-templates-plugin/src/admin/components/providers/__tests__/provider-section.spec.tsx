@@ -169,6 +169,52 @@ describe('ProvidersSection', () => {
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled();
   });
 
+  it('configures MailChannels with an environment key and sender', async () => {
+    const state = providerState();
+    state.transports.push({
+      id: 'mailchannels',
+      label: 'MailChannels',
+      selected: false,
+      available: false,
+      credential_sources: ['environment', 'encrypted_database'],
+      config: {},
+      credential: null,
+    });
+    fetchMock.mockResolvedValue({ provider: state });
+    renderSection();
+    await screen.findByText('MailChannels');
+    await openRowMenu('MailChannels');
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Configure' }),
+    );
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(drawer.queryByLabelText('Sending domain')).toBeNull();
+    await userEvent.type(
+      drawer.getByPlaceholderText('orders@example.com'),
+      'shop@example.com',
+    );
+    await userEvent.type(
+      drawer.getByPlaceholderText('MAILCHANNELS_API_KEY'),
+      'MAILCHANNELS_API_KEY',
+    );
+    await userEvent.click(
+      drawer.getByRole('button', { name: 'Save & activate' }),
+    );
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/admin/email/provider', {
+        method: 'POST',
+        body: {
+          transport_id: 'mailchannels',
+          config: { from_address: 'shop@example.com' },
+          credential: {
+            source: 'environment',
+            env_var_name: 'MAILCHANNELS_API_KEY',
+          },
+        },
+      }),
+    );
+  });
+
   it('opens the drawer from Edit', async () => {
     fetchMock.mockResolvedValue({ provider: providerState() });
 
