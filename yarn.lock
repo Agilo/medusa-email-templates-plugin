@@ -30,6 +30,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@agilo/medusa-email-templates-plugin@workspace:packages/medusa-email-templates-plugin"
   dependencies:
+    "@mailchannels/sdk": "npm:1.13.0"
     "@medusajs/admin-sdk": "npm:2.22.7"
     "@medusajs/cli": "npm:2.22.7"
     "@medusajs/framework": "npm:2.22.7"
@@ -2948,6 +2949,19 @@ __metadata:
   version: 1.1.1
   resolution: "@keyv/serialize@npm:1.1.1"
   checksum: 10c0/b0008cae4a54400c3abf587b8cc2474c6f528ee58969ce6cf9cb07a04006f80c73c85971d6be6544408318a2bc40108236a19a82aea0a6de95aae49533317374
+  languageName: node
+  linkType: hard
+
+"@mailchannels/sdk@npm:1.13.0":
+  version: 1.13.0
+  resolution: "@mailchannels/sdk@npm:1.13.0"
+  dependencies:
+    citty: "npm:^0.2.2"
+    mime: "npm:^4.1.2"
+  bin:
+    mailchannels: ./dist/cli/index.mjs
+    sdk: ./dist/cli/index.mjs
+  checksum: 10c0/41d49bfa6c55959d6be1e1d04ea619b2bb7089530a12619dbea856ddab0d24be84bd4e980609c24b9f7df996a071baa74a8ea5555374d74298a02a3ccf7e2f16
   languageName: node
   linkType: hard
 
@@ -14621,6 +14635,15 @@ __metadata:
   bin:
     mime: cli.js
   checksum: 10c0/b92cd0adc44888c7135a185bfd0dddc42c32606401c72896a842ae15da71eb88858f17669af41e498b463cd7eb998f7b48939a25b08374c7924a9c8a6f8a81b0
+  languageName: node
+  linkType: hard
+
+"mime@npm:^4.1.2":
+  version: 4.1.2
+  resolution: "mime@npm:4.1.2"
+  bin:
+    mime: bin/cli.js
+  checksum: 10c0/fb135a0a9b6350d823fa04400816fbe164085bcd1f7b116d88e3659c2cebe08d38d33603b46a3793a2ebd44569e0aa43189c383f6f90371c19d5f0daf309e90a
   languageName: node
   linkType: hard
 

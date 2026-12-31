@@ -1,3 +1,4 @@
+import { mailChannelsTransport } from './mailchannels';
 import { mailgunTransport } from './mailgun';
 import { localPreviewTransport } from './local-preview';
 import { medusaCloudTransport } from './medusa-cloud';
@@ -26,4 +27,5 @@ export const listEmailTransports = (): EmailTransport[] => [
 registerEmailTransport(medusaCloudTransport);
 registerEmailTransport(resendTransport);
 registerEmailTransport(mailgunTransport);
+registerEmailTransport(mailChannelsTransport);
 registerEmailTransport(localPreviewTransport);

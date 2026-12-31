@@ -1,3 +1,5 @@
+import { resolveSelectedTransport } from '../../src/lib/provider-configuration';
+import { EMAIL_TEMPLATES_MODULE } from '../../src/modules/email-templates';
 import { randomBytes } from 'node:crypto';
 import { Modules, NotificationStatus } from '@medusajs/framework/utils';
 
@@ -45,6 +47,28 @@ pluginIntegrationSuite(({ getContainer }) => {
         template: 'host-rendered',
         content: { subject: 'Hello', html: '<p>Hello</p>' },
       });
+
+  it('restores MailChannels settings after switching transports', async () => {
+    const workflow = saveEmailProviderConfigurationWorkflow(getContainer());
+    const config = { from_address: 'shop@example.com' };
+    const credential = {
+      source: 'environment' as const,
+      env_var_name: RESEND_KEY_ENV,
+    };
+    await workflow.run({
+      input: { transport_id: 'mailchannels', config, credential },
+    });
+    await workflow.run({
+      input: { transport_id: 'resend', config, credential },
+    });
+    await workflow.run({ input: { transport_id: 'mailchannels', config } });
+    const { transport, context } = await resolveSelectedTransport(
+      getContainer().resolve(EMAIL_TEMPLATES_MODULE),
+    );
+    expect(transport.id).toEqual('mailchannels');
+    expect(context.config).toEqual(config);
+    expect(context.credential?.api_key).toEqual(RESEND_KEY);
+  });
 
   it('sends through the newly selected transport without a restart', async () => {
     await saveEmailProviderConfigurationWorkflow(getContainer()).run({
