@@ -1,5 +1,5 @@
 import { z } from '@medusajs/framework/zod';
-import type { EmailsSendOptions } from 'mailchannels-sdk' with {
+import type { EmailsSendOptions } from '@mailchannels/sdk' with {
   'resolution-mode': 'import',
 };
 
@@ -118,7 +118,7 @@ export const mailChannelsTransport: EmailTransport = {
       email,
       parseConfig(context.config),
     );
-    const { MailChannels } = await import('mailchannels-sdk');
+    const { MailChannels } = await import('@mailchannels/sdk');
     const client = new MailChannels(apiKey, { retry: false });
     const { data, error } = await client.emails.send(payload);
     if (error) {
