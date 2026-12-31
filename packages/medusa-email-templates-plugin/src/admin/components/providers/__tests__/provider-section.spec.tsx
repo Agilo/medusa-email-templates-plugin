@@ -193,6 +193,7 @@ describe('ProvidersSection', () => {
       drawer.getByPlaceholderText('orders@example.com'),
       'shop@example.com',
     );
+    await userEvent.type(drawer.getByLabelText('DKIM selector'), ' mc1 ');
     await userEvent.type(
       drawer.getByPlaceholderText('MAILCHANNELS_API_KEY'),
       'MAILCHANNELS_API_KEY',
@@ -205,7 +206,7 @@ describe('ProvidersSection', () => {
         method: 'POST',
         body: {
           transport_id: 'mailchannels',
-          config: { from_address: 'shop@example.com' },
+          config: { from_address: 'shop@example.com', dkim_selector: 'mc1' },
           credential: {
             source: 'environment',
             env_var_name: 'MAILCHANNELS_API_KEY',

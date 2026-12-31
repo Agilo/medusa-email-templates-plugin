@@ -35,6 +35,22 @@ describe('MailChannels', () => {
     }
   });
 
+  it('omits DKIM when the selector is absent or blank', async () => {
+    const fetch = vi
+      .fn()
+      .mockImplementation(async () => Response.json({ request_id: 'req' }));
+    vi.stubGlobal('fetch', fetch);
+    await transport.send(email, context);
+    await transport.send(email, {
+      ...context,
+      config: { ...config, dkim_selector: '  ' },
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetch.mock.calls) {
+      expect(JSON.parse(init.body)).not.toHaveProperty('dkim_selector');
+    }
+  });
+
   it('requires a resolved key', async () => {
     const missing = { ...context, credential: null };
     expect(await transport.isAvailable(context)).toBe(true);

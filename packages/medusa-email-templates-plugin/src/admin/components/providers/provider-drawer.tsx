@@ -43,6 +43,9 @@ const TransportDrawer = ({
     asString(transport.config.from_address),
   );
   const [replyTo, setReplyTo] = useState(asString(transport.config.reply_to));
+  const [dkimSelector, setDkimSelector] = useState(
+    asString(transport.config.dkim_selector),
+  );
   const [domain, setDomain] = useState(asString(transport.config.domain));
   const [region, setRegion] = useState(
     asString(transport.config.region) || 'us',
@@ -59,6 +62,7 @@ const TransportDrawer = ({
   );
   const [apiKey, setApiKey] = useState('');
 
+  const isMailChannels = transport.id === 'mailchannels';
   const isMailgun = transport.id === 'mailgun';
   const isCloud = transport.credential_sources.includes('managed');
   const sources = transport.credential_sources.filter((it) =>
@@ -73,6 +77,9 @@ const TransportDrawer = ({
     return {
       from_address: fromAddress,
       ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(isMailChannels && dkimSelector.trim()
+        ? { dkim_selector: dkimSelector.trim() }
+        : {}),
       ...(isMailgun ? { domain, region } : {}),
     };
   };
@@ -197,6 +204,23 @@ const TransportDrawer = ({
                   placeholder="Optional"
                 />
               </div>
+              {isMailChannels && (
+                <div className="flex flex-col gap-y-2">
+                  <Label size="small" weight="plus" htmlFor="dkim-selector">
+                    DKIM selector
+                  </Label>
+                  <Input
+                    id="dkim-selector"
+                    value={dkimSelector}
+                    onChange={(event) => setDkimSelector(event.target.value)}
+                    placeholder="Optional, e.g. mc1"
+                  />
+                  <Text size="small" className="text-ui-fg-subtle">
+                    Enter the selector of the MailChannels-managed key for your
+                    sender domain.
+                  </Text>
+                </div>
+              )}
             </div>
           )}
 

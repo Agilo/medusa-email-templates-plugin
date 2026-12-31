@@ -368,7 +368,10 @@ pluginIntegrationSuite(({ api, getContainer }) => {
       const headers = await createAdminHeaders(getContainer());
       const body = {
         transport_id: 'mailchannels',
-        config: { from_address: 'Shop <shop@example.com>' },
+        config: {
+          from_address: 'Shop <shop@example.com>',
+          dkim_selector: ' mc1 ',
+        },
         credential: { source: 'encrypted_database', api_key: STORED_API_KEY },
       };
       const invalid = await api
@@ -409,6 +412,7 @@ pluginIntegrationSuite(({ api, getContainer }) => {
         );
         expect(capture.requests[0].json()).toMatchObject({
           from: { name: 'Shop', email: 'shop@example.com' },
+          dkim_selector: 'mc1',
           personalizations: [{ to: [{ email: 'me@example.com' }] }],
         });
       } finally {

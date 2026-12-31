@@ -19,10 +19,12 @@ Medusa Cloud, Resend, Mailgun, and MailChannels are included as delivery provide
 | Medusa Cloud  | Choose **Use**. Credentials are managed by your Medusa Cloud project.                                               | Requires an application running on Medusa Cloud with its email configuration injected. Unavailable in local development. |
 | Resend        | Enter a sender address, an optional reply-to address, and an API credential.                                        | Requires a Resend account and a key with sending access.                                                                 |
 | Mailgun       | Enter a sending domain, its US or EU region, a sender address, an optional reply-to address, and an API credential. | Requires a Mailgun account. A Domain Sending Key is sufficient; the plugin only calls the send endpoint.                 |
-| MailChannels  | Enter a sender address, an optional reply-to address, and an API credential.                                        | Requires an API key with the `api` scope and an authorized sending domain.                                               |
+| MailChannels  | Enter a sender address and API credential. Reply-to and DKIM selector are optional.                                 | Requires an API key with the `api` scope and an authorized sending domain.                                               |
 | Local Preview | Choose **Use** in development. No credentials are needed.                                                           | Available only when `NODE_ENV=development`. Sends are written as local HTML preview files instead of being delivered.    |
 
 For MailChannels, follow the [Email API setup guide](https://docs.mailchannels.com/email-api/overview) to configure SPF and Domain Lockdown for your sending domain. Store your key in `MAILCHANNELS_API_KEY` on the server and enter that variable name in Admin, or use the encrypted stored key option.
+
+To sign emails with a [MailChannels-managed DKIM key](https://docs.mailchannels.com/email-api/configuring-dkim#send-a-message-using-the-managed-key), enter its selector (for example, `mc1`) in **DKIM selector**. The key must match the domain in the From address. Leave the field blank to send without DKIM signing.
 
 With **Local Preview** selected, the plugin logs a `file://` URL for each email in the Medusa server output. Open the URL in a browser or with your operating system's file opener. The preview file is written to the system temporary directory. The transport does not launch a browser or iOS Simulator automatically and is unavailable outside development.
 

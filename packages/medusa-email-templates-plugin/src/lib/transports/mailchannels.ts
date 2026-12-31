@@ -17,6 +17,7 @@ export const MAILCHANNELS_TRANSPORT_ID = 'mailchannels';
 export const mailChannelsConfigSchema = z.object({
   from_address: emailAddressSchema,
   reply_to: emailAddressSchema.optional(),
+  dkim_selector: z.string().trim().optional(),
 });
 
 export type MailChannelsConfig = z.infer<typeof mailChannelsConfigSchema>;
@@ -65,6 +66,9 @@ export const buildMailChannelsPayload = (
     to: recipient(email.to),
     subject,
     transactional: true,
+    ...(config.dkim_selector
+      ? { dkim: { selector: config.dkim_selector } }
+      : {}),
     cc: recipients(cc),
     bcc: recipients(bcc),
     replyTo,
